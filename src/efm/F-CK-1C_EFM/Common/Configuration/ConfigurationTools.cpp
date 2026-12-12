@@ -84,15 +84,21 @@ void Value::require(bool condition, const char* reason) const
 		throw Error("轉換與驗證", reason, field_.empty() ? "/" : field_);
 }
 
-void Value::object(std::initializer_list<const char*> fields) const
+void Value::object(std::initializer_list<const char*> fields, std::initializer_list<const char*> optional) const
 {
 	require(json().is_object(), "預期為物件");
-	// 拒絕未列於欄位定義的鍵，再檢查必填欄位。
+	// 先檢查欄位名稱，再驗證必填欄位是否齊全。
 	for (auto iterator = json().begin(); iterator != json().end(); ++iterator)
-		if (std::find(fields.begin(), fields.end(), iterator.key()) == fields.end())
+		if (std::find(fields.begin(), fields.end(), iterator.key()) == fields.end() &&
+		    std::find(optional.begin(), optional.end(), iterator.key()) == optional.end())
 			throw Error("轉換與驗證", "多餘的欄位", field_ + "/" + escape_json_pointer_token(iterator.key()));
 	for (const char* field : fields)
 		(void)member(field);
+}
+
+bool Value::has_member(const char* name) const
+{
+	return json().contains(name);
 }
 
 Value Value::member(const char* name) const

@@ -68,7 +68,8 @@ void read_configuration(const Configuration::Value& value, WeaponCatalogConfigur
 		              "native_ir",
 		              "radar_cue",
 		              "aliases",
-		              "loadouts" });
+		              "loadouts" },
+		            { "auto_uncage" });
 		WeaponCatalogEntry entry;
 		auto definition = std::make_shared<WeaponDefinition>();
 		auto& weapon = *definition;
@@ -105,6 +106,8 @@ void read_configuration(const Configuration::Value& value, WeaponCatalogConfigur
 		                                                  { "aim120", WeaponProcedure::Amraam } });
 		weapon.native_ir = item.member("native_ir").boolean();
 		weapon.radar_cue = item.member("radar_cue").boolean();
+		weapon.auto_uncage = item.has_member("auto_uncage") && item.member("auto_uncage").boolean();
+		item.require(!weapon.auto_uncage || weapon.native_ir, "Auto uncage requires the native infrared interface");
 		item.require(!weapon.radar_cue || weapon.native_ir, "Radar cue requires the native infrared interface");
 		item.require(!weapon.native_ir || weapon.procedure == WeaponProcedure::Sidewinder,
 		             "Native infrared interface requires the Sidewinder procedure");

@@ -20,6 +20,7 @@ void FireControl::handle(const Command& command, std::chrono::nanoseconds input_
 {
 	switch (command.id)
 	{
+	case CommandId::CycleIrSeekerMode:
 	case CommandId::ToggleMissileUncage:
 	case CommandId::SetMissileUncage:
 		weapon_operation_.handle(command, input_time);

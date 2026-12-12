@@ -135,7 +135,8 @@ void MissionComputer::setup(SystemSetup& setup)
 	}
 	const CommandId fire_control_commands[] = { CommandId::SetTriggerFirstStage, CommandId::SetTriggerSecondStage,
 		                                        CommandId::SetWeaponRelease,     CommandId::SetMissileUncage,
-		                                        CommandId::ToggleMissileUncage,  CommandId::SetMissileStep };
+		                                        CommandId::ToggleMissileUncage,  CommandId::SetMissileStep,
+		                                        CommandId::CycleIrSeekerMode };
 	for (CommandId id : fire_control_commands)
 	{
 		setup.register_command_handler(id,

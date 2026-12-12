@@ -68,6 +68,7 @@ private:
 		IrSelfTrackEnabled,
 		IrNativeMode,
 		IrControlStatus,
+		IrSeekerMode,
 		IrControlRevision,
 		WeaponProcedure,
 		WeaponReleaseState,
@@ -82,6 +83,7 @@ private:
 	CockpitParameterEndpoint selected_store_identifier_;
 	CockpitParameterEndpoint selected_store_station_;
 	CockpitParameterEndpoint selected_store_name_;
+	CockpitParameterEndpoint selected_store_group_;
 	std::uint64_t generation_ = 0;
 };
 }

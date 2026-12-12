@@ -229,6 +229,15 @@ struct IrSeekerObservation
 	int native_mode = -1;
 	int control_status = 0;
 	std::uint64_t control_revision = 0;
+	int control_station = -1;
+	std::uint64_t control_load_revision = 0;
+};
+
+enum class IrSeekerMode
+{
+	Boresight = 1,
+	Slave,
+	Automatic
 };
 
 /// @brief 選中武器的尋標器要求；SM 以掛點及掛載版本維持控制對象。
@@ -241,6 +250,8 @@ struct IrSeekerControl
 	int station = -1;
 	std::uint64_t load_revision = 0;
 	double azimuth_rad = 0.0, elevation_rad = 0.0;
+	IrSeekerMode mode = IrSeekerMode::Boresight;
+	bool auto_hold = false;
 };
 
 inline constexpr std::size_t kWeaponStationCount = 9;

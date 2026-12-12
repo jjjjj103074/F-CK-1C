@@ -35,6 +35,10 @@ void WeaponOperation::handle(const Command& command, std::chrono::nanoseconds in
 	const bool pressed = Common::command_value_is_pressed(command.value_normalized);
 	switch (command.id)
 	{
+	case CommandId::CycleIrSeekerMode:
+		if (pressed && mode_.air_to_air())
+			stores_commands_.submit(CycleIrSeekerMode{});
+		break;
 	case CommandId::ToggleMissileUncage:
 		if (pressed && mode_.air_to_air() && mode_.master_arm != MasterArmMode::Off && selected_.weapon &&
 		    selected_.weapon->procedure == WeaponProcedure::Sidewinder)
@@ -141,7 +145,8 @@ void WeaponOperation::step(std::chrono::nanoseconds time)
 	stores_commands_.submit(
 	    AimIrSeeker{ mode_.air_to_air() && target.status.available && target.mode == RadarMode::SingleTargetTrack,
 	                 target.stt_azimuth_rad,
-	                 target.stt_elevation_rad });
+	                 target.stt_elevation_rad,
+	                 mode_.master_arm != MasterArmMode::Off });
 	weapon_.gun_requested = execution_.gun.in_progress();
 	weapon_.pickle_requested = execution_.release.in_progress();
 	weapon_.gun_firing_indication =

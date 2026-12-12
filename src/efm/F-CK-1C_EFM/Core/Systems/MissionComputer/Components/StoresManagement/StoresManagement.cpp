@@ -77,7 +77,8 @@ void StoresManagement::cancel_pending_commands()
 	cancel_pending_weapon_starts();
 	for (auto& entry : pending_commands_)
 		if (std::holds_alternative<SelectStoresForMode>(entry.command) ||
-		    std::holds_alternative<SetSeekerUncaged>(entry.command))
+		    std::holds_alternative<SetSeekerUncaged>(entry.command) ||
+		    std::holds_alternative<CycleIrSeekerMode>(entry.command))
 			entry.canceled = true;
 }
 
@@ -190,8 +191,37 @@ void StoresManagement::drain_commands()
 				auto& control = stores_.seeker_control;
 				if (control.active)
 				{
-					control.uncaged = seeker->selected.value_or(!control.uncaged);
-					++control.revision;
+					const bool uncaged = seeker->selected.value_or(!control.uncaged);
+					if (!uncaged)
+					{
+						control.auto_hold = !seeker->selected && control.mode == IrSeekerMode::Automatic;
+						seeker_reported_clear_ = false;
+					}
+					if (control.uncaged != uncaged)
+					{
+						control.uncaged = uncaged;
+						++control.revision;
+					}
+				}
+			}
+			else if (std::holds_alternative<CycleIrSeekerMode>(entry.command))
+			{
+				if (stores_.selection.pending())
+					break;
+				update_seeker_control();
+				const auto& control = stores_.seeker_control;
+				const auto& weapon = stores_.selected_weapon.weapon;
+				if (control.active)
+				{
+					if (control.mode == IrSeekerMode::Boresight)
+						seeker_mode_ = weapon->radar_cue
+						                   ? IrSeekerMode::Slave
+						                   : (weapon->auto_uncage ? IrSeekerMode::Automatic : IrSeekerMode::Boresight);
+					else if (control.mode == IrSeekerMode::Slave && weapon->auto_uncage)
+						seeker_mode_ = IrSeekerMode::Automatic;
+					else
+						seeker_mode_ = IrSeekerMode::Boresight;
+					update_seeker_control();
 				}
 			}
 			else if (const auto* aim = std::get_if<AimIrSeeker>(&entry.command))
@@ -245,22 +275,51 @@ void StoresManagement::update_seeker_control()
 		const auto& selected = stores_.inventory.stations[*station];
 		next.active = selected.observation.available && selected.configuration == StoreConfiguration::Equipped &&
 		              selected.count > 0 && selected.weapon && selected.weapon->native_ir;
-		if (next.station != *station || next.load_revision != selected.load_revision)
+		if (!control.active || next.station != *station || next.load_revision != selected.load_revision)
+		{
 			next.uncaged = false;
+			next.auto_hold = false;
+			seeker_reported_clear_ = false;
+		}
 		next.station = *station;
 		next.load_revision = selected.load_revision;
-		next.radar_slaved = next.active && supports_radar_cue(selected.weapon) && seeker_aim_.radar_target_available &&
+		next.mode = IrSeekerMode::Boresight;
+		if (next.active && seeker_mode_ != IrSeekerMode::Boresight && selected.weapon->radar_cue)
+			next.mode = IrSeekerMode::Slave;
+		if (next.active && seeker_mode_ == IrSeekerMode::Automatic && selected.weapon->auto_uncage)
+			next.mode = IrSeekerMode::Automatic;
+		if (next.mode != IrSeekerMode::Automatic)
+			next.auto_hold = false;
+
+		const auto& observed = stores_.ir_seeker;
+		const bool caged_readback = next.active && observed.status.available && observed.control_available &&
+		                            !observed.self_track_enabled && observed.control_station == next.station &&
+		                            observed.control_load_revision == next.load_revision;
+		// 新掛點先收到一次可用的未捕獲回報，再接受其後的 IR 捕獲。
+		if (caged_readback && !observed.locked && !next.uncaged)
+			seeker_reported_clear_ = true;
+		if (next.mode == IrSeekerMode::Automatic && !next.auto_hold && seeker_aim_.automatic_allowed &&
+		    caged_readback && seeker_reported_clear_ && observed.locked)
+			next.uncaged = true;
+
+		next.radar_slaved = next.active && !next.uncaged && selected.weapon->radar_cue &&
+		                    next.mode != IrSeekerMode::Boresight && seeker_aim_.radar_target_available &&
 		                    std::isfinite(seeker_aim_.azimuth_rad) && std::isfinite(seeker_aim_.elevation_rad);
 	}
 	else
 		next.radar_slaved = false;
 	if (!next.active)
+	{
 		next.uncaged = false;
+		next.auto_hold = false;
+		seeker_reported_clear_ = false;
+	}
 	next.azimuth_rad = next.radar_slaved ? seeker_aim_.azimuth_rad : 0.0;
 	next.elevation_rad = next.radar_slaved ? seeker_aim_.elevation_rad : 0.0;
 	if (next.active != control.active || next.uncaged != control.uncaged || next.station != control.station ||
 	    next.load_revision != control.load_revision || next.radar_slaved != control.radar_slaved ||
-	    next.azimuth_rad != control.azimuth_rad || next.elevation_rad != control.elevation_rad)
+	    next.mode != control.mode || next.auto_hold != control.auto_hold || next.azimuth_rad != control.azimuth_rad ||
+	    next.elevation_rad != control.elevation_rad)
 	{
 		next.revision = control.revision + 1;
 		control = next;

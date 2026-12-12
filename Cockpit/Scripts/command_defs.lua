@@ -35,6 +35,7 @@ device_commands = {
     DogfightSwitch = 3043,
     MissileUncage = 3044,
     MissileUncageButton = 3161,
+    MissileSeekerModeCycle = 3162,
     WeaponRelease = 3045,
     TMSUp = 3046,
     TMSDown = 3047,

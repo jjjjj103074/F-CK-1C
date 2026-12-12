@@ -91,7 +91,8 @@ enum class CommandId
 	ToggleThrustCutTest,
 	EnableThrustCutTest,
 	DisableThrustCutTest,
-	ToggleMissileUncage
+	ToggleMissileUncage,
+	CycleIrSeekerMode
 };
 
 struct Command

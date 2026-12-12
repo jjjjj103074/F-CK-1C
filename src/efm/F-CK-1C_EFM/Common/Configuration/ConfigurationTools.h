@@ -59,8 +59,10 @@ JsonDocument parse_jsonc(std::string source_text);
 class Value final
 {
 public:
-	/// @brief 驗證物件的欄位集合；多餘或缺少欄位均拋出 Error。
-	void object(std::initializer_list<const char*> fields) const;
+	/// @brief 驗證物件含所有必填欄位，並接受指定的選填欄位。
+	void object(std::initializer_list<const char*> fields, std::initializer_list<const char*> optional = {}) const;
+	/// @brief 檢查物件是否包含指定欄位。
+	bool has_member(const char* name) const;
 	/// @brief 取得必填欄位；缺漏時指出該欄位的完整路徑。
 	Value member(const char* name) const;
 	/// @brief 取得陣列元素並保留索引位置。

@@ -16,6 +16,8 @@ return function()
     local ir_consent = get_param_handle(cockpit_params.McIrSelfTrackEnabled)
     local store_count = get_param_handle(cockpit_params.McSelectedStoreCount)
     local store_name = get_param_handle(cockpit_params.McSelectedStoreName)
+    local store_group = get_param_handle(cockpit_params.McSelectedStoreGroup)
+    local ir_seeker_mode = get_param_handle(cockpit_params.McIrSeekerMode)
     local procedure = get_param_handle(cockpit_params.McWeaponProcedure)
     local release_state = get_param_handle(cockpit_params.McWeaponReleaseState)
     local uncage_held = get_param_handle(cockpit_params.McUncageButtonHeld)
@@ -42,6 +44,7 @@ return function()
     local chaff_text = get_param_handle(cockpit_params.FlightStatusChaff)
     local radar_text = get_param_handle(cockpit_params.FlightStatusRadar)
     local ir_text = get_param_handle(cockpit_params.FlightStatusIr)
+    local cue_text = get_param_handle(cockpit_params.FlightStatusCue)
     local uncage_text = get_param_handle(cockpit_params.FlightStatusUncage)
     local release_text = get_param_handle(cockpit_params.FlightStatusRelease)
 
@@ -71,8 +74,9 @@ return function()
         elseif store_state:get() == 3 then
             local model = store_name:get()
             if type(model) ~= "string" or model == "" then model = "UNREGISTERED" end
-            local family = store_family:get() == 1 and "AIM-9" or model
-            missile = family .. " x" .. (group_count_available:get() == 1 and number(store_count:get()) or "---")
+            local group = store_group:get()
+            local label = store_family:get() == 1 and type(group) == "string" and group ~= "" and group or model
+            missile = label .. " x" .. (group_count_available:get() == 1 and number(store_count:get()) or "---")
             station = store_station:get()
             if type(station) ~= "string" or station == "" then station = "---" end
             station = station .. " / " .. model
@@ -100,6 +104,8 @@ return function()
         gun_text:set(": " .. (coherent and gun or "---"))
         radar_text:set(": " .. (coherent and radar or "---"))
         ir_text:set(": " .. (coherent and ir or "---"))
+        local cue = ({ "BORE", "SLAVE", "AUTO", "AUTO HOLD", "SLAVE WAIT" })[ir_seeker_mode:get()] or "---"
+        cue_text:set(": " .. (coherent and store_state:get() == 3 and cue or "---"))
         uncage_text:set(": " .. (coherent and uncaged or "---"))
         release_text:set(": " .. (coherent and release or "---"))
     end

@@ -16,6 +16,7 @@ local rows = {
     { "CHAFF", cockpit_params.FlightStatusChaff },
     { "RADAR", cockpit_params.FlightStatusRadar },
     { "IR", cockpit_params.FlightStatusIr },
+    { "CUE", cockpit_params.FlightStatusCue },
     { "UNCAGE", cockpit_params.FlightStatusUncage },
     { "RELEASE", cockpit_params.FlightStatusRelease },
 }

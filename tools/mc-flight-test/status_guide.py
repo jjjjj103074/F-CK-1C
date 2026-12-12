@@ -6,8 +6,12 @@ import io
 CASES = [
     dict(id='S01', title='進場與畫面', action='空中開始，按 F1 回座艙，維持 NAV 飛行 30 秒，再使用原本視角控制轉頭。',
          look='左上角、頭盔航向文字。', normal='左上角為小型綠字、透明背景、所有冒號對齊；頭盔文字大小正常，飛行期間無閃退。'),
-    dict(id='S02', title='AIM-9 群組與數量', action='掛載 AIM-9P3、AIM-9P5、AIM-9M、AIM-7P、AIM-120C。按 2 進 A-A；短按 Q 輪站，按住 Q 超過 0.5 秒再放開換群組。',
-         look='MISSILE、STATION。', normal='AIM-9 顯示全機該群組總數；短按 Q 可在不同 AIM-9 型號的掛點間輪換，總數保持。STATION 顯示實際掛點與該枚型號。長按 Q 才離開 AIM-9 群組。'),
+    dict(id='S02', title='AIM-9 群組與數量', action='掛載 AIM-9P3、AIM-9P5、AIM-9M 和 AIM-9X。按 2 進 A-A；短按 Q 輪站，按住 Q 超過 0.5 秒再放開換群組。',
+         look='MISSILE、STATION。', normal='P5 與 M 同屬 A-9LM，MISSILE 數量為兩者合計。短按 Q 只在當前組內換站。長按 Q 可換到 P3 或 X。STATION 顯示實際型號。'),
+    dict(id='S17', title='測試用尋標器模式選擇', action='按 2 進 A-A，短按 Q 選到 AIM-9P5。短按右 Shift＋C 數次。再短按 Q 選到 AIM-9M，重複右 Shift＋C。長按 Q 換到 AIM-9P3，再按一次右 Shift＋C。',
+         look='CUE、STATION。', normal='P5 可循環選 BORE、SLAVE（無雷達追蹤時為 SLAVE WAIT）、AUTO。M 只有 BORE 和 SLAVE，P3 固定 BORE。模式依該掛點型號而定。'),
+    dict(id='S18', title='AUTO 與手動回籠', action='選回 AIM-9P5。按右 Alt＋M 設 SIM，右 Shift＋C 選 AUTO。先讓 IR 顯示 NO LOCK，再觀察正常的 IR 狀態變化。UNCAGE 顯示 ON 後按 C 回籠。使用短按 Q 檢查切站。',
+         look='CUE、IR、UNCAGE、STATION。', normal='DCS 回報有效 IR 捕獲後，UNCAGE 能由 OFF 變成 ON。手動回籠顯示 AUTO HOLD，UNCAGE 回 OFF。切站時新掛點重新確認，M 不會沿用 P5 的 AUTO。'),
     dict(id='S03', title='AIM-9P5 解籠與自主追蹤', action='按 2 進 A-A，按右 Ctrl＋M 設 ON。長按 Q 超過 0.5 秒後放開，直到選中 AIM-9 群組；短按 Q 選 AIM-9P5。先按 C，等一秒，再按 C，確認 UNCAGE 可 OFF→ON→OFF。接著從靶機後方靠近至約 1–2 NM，保持同向穩定飛行；按 C 設 ON，再將 IR 空心圓對準靶機，取得 IR LOCK 後保持 ON，緩慢讓機鼻偏離靶機約 2–3 度，觀察五秒。這段期間保持同一掛點，保留飛彈。',
          look='左上角 UNCAGE、IR，前視空心圓與菱形。', normal='C 應使原生讀回 OFF→ON→OFF，不再持續 WAIT；解籠可先於 IR 捕獲。穩定跟飛、目標仍在尋標器視線內時，IR LOCK 與菱形應維持追蹤，菱形隨靶機移到機鼻旁，而不是固定在機鼻。最後按 C 回 OFF，重新指向機鼻。本項測控制與追蹤，發射條件維持本版既有規則。'),
     dict(id='S04', title='雷達指向與自主追蹤', action='按右 Ctrl＋D 進 DGFT，再長按 Q 超過 0.5 秒後放開直到選中 AIM-9 群組，短按 Q 選 AIM-9M。按下再放開 I 啟動 BORE 捕獲，將機鼻對準前方敵機。UNCAGE ON 時按 C 回 OFF；取得 IR LOCK 後再按 C 解籠，緩慢移動機鼻。',
@@ -48,9 +52,9 @@ def cases():
 def markdown():
     lines = ['# 空對空武器、尋標器與 ACM 測試', '',
              '關閉 DCS，解壓縮測試包。將舊模組移出 Saved Games\\DCS\\Mods\\aircraft，再放入本包 F-CK-1C 資料夾。保留預設按鍵。', '',
-             '本輪先做 S03：AIM-9P5 原生解籠與自主追蹤。若有 AIM-9M，再做 S04 雷達指向。其餘項目保留為選做回歸。', '',
+             '本輪先做 S02、S17、S18，驗證混掛、測試按鍵和 AUTO。其餘項目供選做回歸。', '',
              '使用空中開始的任務，關閉無限彈藥；至少掛載 AIM-9P5，配置一架前方約 1–2 NM、同向穩定飛行的非交戰靶機。此距離用於建立容易觀察的測試條件。選做 S04 時加掛 AIM-9M；其餘完整回歸可混掛 AIM-9P3／P5／M、AIM-7P，以及至少兩枚 AIM-120C。', '',
-             '測完 S03，關閉 DCS，執行安裝後 F-CK-1C/FlightTest/COLLECT-RESULTS.bat，回傳 ZIP；回報 C 切換是否正常，以及 ON 時的 LOCK／菱形能維持多久。', '',
+             '測完關閉 DCS，執行安裝後 F-CK-1C/FlightTest/COLLECT-RESULTS.bat，回傳 ZIP；若有異常，附左上角 CUE、IR、UNCAGE、STATION 讀數。', '',
              'MODE＝保存的主模式；OVRD＝超控開關位置；ARM＝主保險。MISSILE 的 xN 是目前選擇群組的全機總數；STATION 顯示掛點與實際型號。', '',
              '右 Ctrl＋右 Shift＋F12 可開啟詳細 debug；再按一次關閉，左上角面板恢復。NONE＝未選擇；SELECTING＝正在選站；---＝來源不可用。IR 是原生全域紅外線觀測；選 AIM-9 時 UNCAGE 是原生自主追蹤讀回；選 AIM-120 時是 C 是否按住。RELEASE 表示 MC 程序判定。WAIT 表示控制來源尚未確認。', '']
     for case in CASES:

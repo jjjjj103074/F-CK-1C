@@ -25,6 +25,9 @@ struct StoresFixture
 		a[0] = {
 			StoreConfiguration::Equipped, 1, WeaponCategory::Missile, WeaponRole::AirToAir, "{AIM-9M}", "m", "RT"
 		};
+		a[1] = {
+			StoreConfiguration::Equipped, 1, WeaponCategory::Missile, WeaponRole::AirToAir, "{AIM-9P5}", "p5", "RO"
+		};
 		a[8] = {
 			StoreConfiguration::Equipped, 1, WeaponCategory::Missile, WeaponRole::AirToAir, "{AIM-9X}", "x", "LT"
 		};
@@ -57,13 +60,50 @@ void run_air_to_air_integration_tests(Tests::Context& c)
 		TEST_EXPECT(c, f.stores.seeker_control.uncaged);
 		f.commands.submit(AimIrSeeker{ true, .2, .1 });
 		f.step();
-		TEST_EXPECT(c, f.stores.seeker_control.radar_slaved);
+		TEST_EXPECT(c, !f.stores.seeker_control.radar_slaved);
 		f.commands.submit(SelectStoresForMode{ OperatingMode::AirToAir, MissileSelectionStep::Station });
+		f.step();
+		TEST_EXPECT(c, f.stores.selection.requested_station == 1);
+		f.acknowledge();
+		TEST_EXPECT(c, f.stores.seeker_control.mode == IrSeekerMode::Slave);
+		f.commands.submit(CycleIrSeekerMode{});
+		f.commands.submit(AimIrSeeker{ true, .2, .1, true });
+		f.step();
+		TEST_EXPECT(c, f.stores.seeker_control.mode == IrSeekerMode::Automatic);
+		auto& ir = f.input.cockpit.ir_seeker;
+		ir.status.available = true;
+		ir.control_available = true;
+		ir.control_load_revision = f.stores.seeker_control.load_revision;
+		ir.control_station = 0;
+		ir.locked = true;
+		f.step();
+		TEST_EXPECT(c, !f.stores.seeker_control.uncaged);
+		ir.control_station = 1;
+		f.step();
+		TEST_EXPECT(c, !f.stores.seeker_control.uncaged);
+		ir.locked = false;
+		f.step();
+		ir.locked = true;
+		f.step();
+		TEST_EXPECT(c, f.stores.seeker_control.uncaged && !f.stores.seeker_control.radar_slaved);
+		f.commands.submit(AimIrSeeker{ false, 0.0, 0.0, true });
+		f.step();
+		TEST_EXPECT(c, f.stores.seeker_control.uncaged);
+		f.commands.submit(SetSeekerUncaged{});
+		f.step();
+		TEST_EXPECT(c, !f.stores.seeker_control.uncaged && f.stores.seeker_control.auto_hold);
+		ir.locked = false;
+		f.step();
+		ir.locked = true;
+		f.step();
+		TEST_EXPECT(c, !f.stores.seeker_control.uncaged);
+		f.commands.submit(SelectStoresForMode{ OperatingMode::AirToAir, MissileSelectionStep::WeaponType });
 		f.step();
 		TEST_EXPECT(c, f.stores.selection.requested_station == 8);
 		f.acknowledge();
 		TEST_EXPECT(c, f.stores.seeker_control.active && !f.stores.seeker_control.uncaged);
-		TEST_EXPECT(c, f.stores.seeker_control.station == 8);
+		TEST_EXPECT(c, f.stores.seeker_control.station == 8 && !f.stores.seeker_control.auto_hold);
+		TEST_EXPECT(c, f.stores.seeker_control.mode == IrSeekerMode::Slave);
 		f.input.cockpit.weapon_stations.stations[0].count = 0;
 		f.input.cockpit.weapon_stations.status.revision += 2;
 		f.step();
@@ -74,9 +114,13 @@ void run_air_to_air_integration_tests(Tests::Context& c)
 	}
 	{
 		StoresFixture f;
-		f.input.cockpit.weapon_stations.stations[0].weapon_identifier = "{AIM-9P}";
+		auto& stations = f.input.cockpit.weapon_stations.stations;
+		stations[1].count = 0;
+		stations[8].count = 0;
+		stations[0].weapon_identifier = "{AIM-9P}";
 		f.input.cockpit.weapon_stations.status.revision += 2;
 		f.step();
+		f.acknowledge();
 		f.commands.submit(AimIrSeeker{ true, .3, .1 });
 		f.step();
 		TEST_EXPECT(c, !f.stores.seeker_control.radar_slaved);

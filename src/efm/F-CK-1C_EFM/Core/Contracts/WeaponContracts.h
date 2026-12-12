@@ -51,6 +51,7 @@ struct WeaponDefinition
 	WeaponProcedure procedure = WeaponProcedure::Unsupported;
 	bool native_ir = false;
 	bool radar_cue = false;
+	bool auto_uncage = false;
 };
 
 /// @brief 快照共同持有的唯讀武器定義。

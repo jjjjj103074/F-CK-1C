@@ -40,7 +40,7 @@ void run_weapon_catalog_tests(Tests::Context& c)
 	{
 		const auto weapon = catalog.find(identifier);
 		TEST_EXPECT(c,
-		            weapon && weapon->native_ir && weapon->family == "aim-9" && weapon->selection_group == "aim-9" &&
+		            weapon && weapon->native_ir && weapon->family == "aim-9" &&
 		                weapon->procedure == WeaponProcedure::Sidewinder);
 	}
 	const auto sparrow = catalog.find("{AIM-7P}");
@@ -53,7 +53,12 @@ void run_weapon_catalog_tests(Tests::Context& c)
 		WeaponCatalogData temporary;
 		retained = temporary.find("{AIM-9P5}");
 	}
-	TEST_EXPECT(c, retained && retained->name == "AIM-9P5");
+	TEST_EXPECT(c, retained && retained->name == "AIM-9P5" && retained->radar_cue && retained->auto_uncage);
+	TEST_EXPECT(c, retained && retained->selection_group == "A-9LM");
+	const auto sidewinder_m = catalog.find("{AIM-9M}");
+	TEST_EXPECT(c, sidewinder_m && sidewinder_m->selection_group == "A-9LM" && !sidewinder_m->auto_uncage);
+	const auto sidewinder_x = catalog.find("{AIM-9X}");
+	TEST_EXPECT(c, sidewinder_x && sidewinder_x->selection_group == "A-9X" && !sidewinder_x->auto_uncage);
 	TEST_EXPECT(c, retained.use_count() == 1);
 	TEST_EXPECT(c, sizeof(WeaponDefinitionRef) <= 2 * sizeof(void*));
 	const auto source = Configuration::Tools::read_file("FM/Weapons/WeaponCatalog.json");

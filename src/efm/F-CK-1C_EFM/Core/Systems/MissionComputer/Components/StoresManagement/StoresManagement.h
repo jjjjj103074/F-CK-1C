@@ -73,6 +73,8 @@ private:
 	StoresCommandQueue& commands_;
 	ExternalActionOutbox& actions_;
 	AimIrSeeker seeker_aim_;
+	IrSeekerMode seeker_mode_ = IrSeekerMode::Slave;
+	bool seeker_reported_clear_ = false;
 	OperatingMode latest_mode_ = OperatingMode::Navigation;
 	std::deque<PendingCommand> pending_commands_;
 	Internal::StationSelection selection_;

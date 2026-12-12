@@ -26,6 +26,8 @@ void IrSeekerExecutor::observe(Core::IrSeekerObservation& observation) const
 	observation.native_mode = observation.control_available ? reading_.native_mode : -1;
 	observation.control_status = static_cast<int>(reading_.status);
 	observation.control_revision = previous_.revision;
+	observation.control_station = previous_.station;
+	observation.control_load_revision = previous_.load_revision;
 }
 void IrSeekerExecutor::execute(const Core::StoresSnapshot& stores, double time_s)
 {

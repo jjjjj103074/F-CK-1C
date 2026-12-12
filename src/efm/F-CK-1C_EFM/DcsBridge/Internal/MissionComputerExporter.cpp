@@ -50,6 +50,7 @@ MissionComputerExporter::MissionComputerExporter(cockpit_param_api api)
                  cockpit_parameter_writer(DcsIds::CockpitParams::McIrSelfTrackEnabled),
                  cockpit_parameter_writer(DcsIds::CockpitParams::McIrNativeMode),
                  cockpit_parameter_writer(DcsIds::CockpitParams::McIrControlStatus),
+                 cockpit_parameter_writer(DcsIds::CockpitParams::McIrSeekerMode),
                  cockpit_parameter_writer(DcsIds::CockpitParams::McIrControlRevision),
                  cockpit_parameter_writer(DcsIds::CockpitParams::McWeaponProcedure),
                  cockpit_parameter_writer(DcsIds::CockpitParams::McWeaponReleaseState),
@@ -72,7 +73,8 @@ MissionComputerExporter::MissionComputerExporter(cockpit_param_api api)
                         cockpit_parameter_writer(DcsIds::CockpitParams::McAction16) } }),
       selected_store_identifier_(cockpit_parameter_writer(DcsIds::CockpitParams::McSelectedStoreIdentifier)),
       selected_store_station_(cockpit_parameter_writer(DcsIds::CockpitParams::McSelectedStoreStation)),
-      selected_store_name_(cockpit_parameter_writer(DcsIds::CockpitParams::McSelectedStoreName))
+      selected_store_name_(cockpit_parameter_writer(DcsIds::CockpitParams::McSelectedStoreName)),
+      selected_store_group_(cockpit_parameter_writer(DcsIds::CockpitParams::McSelectedStoreGroup))
 {
 }
 
@@ -85,6 +87,7 @@ void MissionComputerExporter::reset()
 	selected_store_identifier_.reset();
 	selected_store_station_.reset();
 	selected_store_name_.reset();
+	selected_store_group_.reset();
 }
 
 bool MissionComputerExporter::write(Parameter parameter, double value, CockpitParameterEvents& events)
@@ -138,7 +141,11 @@ bool MissionComputerExporter::export_selected_store(const Core::StoresSnapshot& 
 	                                      station ? (station->weapon ? station->weapon->name : "UNREGISTERED") : "");
 	if (model.event)
 		events = events.with_event(*model.event);
-	return model.success && complete;
+	const auto group_label =
+	    selected_store_group_.write_string(api_, station && station->weapon ? station->weapon->selection_group : "");
+	if (group_label.event)
+		events = events.with_event(*group_label.event);
+	return group_label.success && model.success && complete;
 }
 
 CockpitParameterEvents MissionComputerExporter::export_snapshot(const Core::CombatAvionicsSnapshot& snapshot,
@@ -185,6 +192,13 @@ CockpitParameterEvents MissionComputerExporter::export_snapshot(const Core::Comb
 	WRITE_MC(IrSelfTrackEnabled, snapshot.stores.ir_seeker.self_track_enabled);
 	WRITE_MC(IrNativeMode, snapshot.stores.ir_seeker.native_mode);
 	WRITE_MC(IrControlStatus, snapshot.stores.ir_seeker.control_status);
+	const auto& seeker = snapshot.stores.seeker_control;
+	int seeker_mode = seeker.active ? static_cast<int>(seeker.mode) : 0;
+	if (seeker.active && seeker.auto_hold)
+		seeker_mode = 4;
+	else if (seeker.active && seeker.mode == Core::IrSeekerMode::Slave && !seeker.radar_slaved && !seeker.uncaged)
+		seeker_mode = 5;
+	WRITE_MC(IrSeekerMode, seeker_mode);
 	WRITE_MC(IrControlRevision, static_cast<double>(snapshot.stores.ir_seeker.control_revision));
 	const auto& ir = snapshot.stores.ir_seeker;
 	WRITE_MC(IrAvailable, ir.status.available ? 1.0 : 0.0);

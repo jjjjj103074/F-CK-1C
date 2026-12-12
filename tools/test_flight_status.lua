@@ -35,7 +35,7 @@ return function(expect)
     values[p.McIrControlAvailable], values[p.McIrSelfTrackEnabled] = 1, 1
     values[p.McSelectedStoreIdentifier] = "{6CEB49FC-DED8-4DED-B053-E1F033FF72D3}"
     values[p.McSelectedStoreStation] = "LT"
-    values[p.McSelectedStoreName] = "AIM-9P5"
+    values[p.McSelectedStoreName], values[p.McSelectedStoreGroup], values[p.McIrSeekerMode] = "AIM-9P5", "A-9LM", 4
     values[p.McWeaponProcedure], values[p.McWeaponReleaseState] = 1, 3
     values[p.McStoresGunCountAvailable], values[p.McStoresGunCount] = 1, 240
     values[p.McStoresIrSeekerAvailable], values[p.McStoresIrSeekerLock] = 1, 1
@@ -46,11 +46,12 @@ return function(expect)
     expect(display(p.FlightStatusIas) == "420 kt" and display(p.FlightStatusAltitude) == "12000 ft", "flight rows state their units")
     expect(display(p.FlightStatusMasterMode) == "NAV" and display(p.FlightStatusOverride) == "DGFT", "master mode remains distinct from override")
     expect(display(p.FlightStatusArm) == "ON", "master arm has a readable label")
-    expect(display(p.FlightStatusMissile) == "AIM-9 x1" and display(p.FlightStatusStation) == "LT / AIM-9P5", "selected weapon identity and station come from the SM publication")
+    expect(display(p.FlightStatusMissile) == "A-9LM x1" and display(p.FlightStatusStation) == "LT / AIM-9P5", "selected weapon identity and station come from the SM publication")
     expect(display(p.FlightStatusGun) == "240", "gun quantity is independent of selected missile")
     expect(display(p.FlightStatusFlare) == "70" and display(p.FlightStatusChaff) == "83", "countermeasure counts retain their separate identities")
     expect(display(p.FlightStatusRadar) == "ACM/BORE STT" and display(p.FlightStatusIr) == "LOCK", "radar tracking and IR lock have distinct rows")
     expect(display(p.FlightStatusUncage) == "ON", "uncage command state is readable")
+    expect(display(p.FlightStatusCue) == "AUTO HOLD", "cue mode is independent of uncage readback")
     values[p.McSelectedStoreState] = 2
     values[p.McSelectedStoreCountAvailable], values[p.McSelectedStoreFamily] = 1, 1
     values[p.McIrControlAvailable], values[p.McIrSelfTrackEnabled] = 1, 1
@@ -126,7 +127,7 @@ return function(expect)
                 expect(label.init_pos[1] < colon_x and label.init_pos[2] == element.init_pos[2], "name precedes its aligned colon and value")
             end
         end
-        expect(rows == 14, "status panel includes every intended row")
+        expect(rows == 15, "status panel includes every intended row")
         expect(not elements.flight_status_background, "status panel leaves the outside view transparent")
         for name, item in pairs(elements) do
             if name:match("_value$") then
