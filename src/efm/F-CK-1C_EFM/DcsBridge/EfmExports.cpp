@@ -13,7 +13,6 @@
 #include "Internal/DrawArgs.h"
 #include "Internal/LegacyDebugInfoAdapter.h"
 #include "Internal/ProcessBridgeContext.h"
-#include "../DcsIds/Commands.h"
 #include "../include/FM/API_Declare.h"
 
 namespace
@@ -300,8 +299,7 @@ void ed_fm_set_command(int command, float value)
 try
 {
 	ensure_module_initialized();
-	if (command == DcsIds::Commands::MissileSeekerModeCycle)
-		bridge().event_reporter().log_seeker_mode_input(command, value);
+	bridge().event_reporter().log_seeker_mode_input(command, value);
 	if (DcsBridge::Internal::handle_debug_indicator_command(bridge(), command, value) ||
 	    DcsBridge::Internal::handle_native_countermeasure_command(bridge(), command, value) ||
 	    DcsBridge::Internal::service_ir_seeker(bridge(), command, value))

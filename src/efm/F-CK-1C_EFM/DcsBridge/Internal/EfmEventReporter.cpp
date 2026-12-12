@@ -1,6 +1,7 @@
 #include "EfmEventReporter.h"
 
 #include "RuntimeDiagnostics.h"
+#include "../../DcsIds/Commands.h"
 
 #include <cstdio>
 #include <limits>
@@ -95,6 +96,8 @@ void EfmEventReporter::log_damage_integrity_out_of_range(double integrity)
 
 void EfmEventReporter::log_seeker_mode_input(int command, float value)
 {
+	if (command != DcsIds::Commands::MissileSeekerModeCycle)
+		return;
 	char message[128];
 	std::snprintf(message,
 	              sizeof(message),
