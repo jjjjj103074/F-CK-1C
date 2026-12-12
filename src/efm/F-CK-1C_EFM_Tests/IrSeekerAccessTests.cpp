@@ -137,9 +137,10 @@ struct IrFixture
 }
 void run_ir_seeker_access_tests(Tests::Context& c)
 {
-	for (const bool current_build : { false, true })
+	for (const std::uint32_t timestamp : { 0x6adbad09U, 0x6afec04fU, 0x6b127d35U })
 	{
-		IrFixture f(current_build);
+		IrFixture f(timestamp != 0x6adbad09U);
+		f.module.timestamp = timestamp;
 		DcsAircraftInterface aircraft(f.backend());
 		const auto caged = aircraft.control_ir_seeker(false, .2, .1, true);
 		TEST_EXPECT(c, caged.available() && !caged.self_track_enabled && caged.native_mode == 5);

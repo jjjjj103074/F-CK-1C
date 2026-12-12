@@ -62,6 +62,9 @@ void test_current_build_access(Tests::Context& t)
 	changed.use_current_build();
 	TEST_EXPECT(t, reloaded.read_countermeasures().available());
 	TEST_EXPECT(t, reloaded.read_gun_ammunition().build.gun_profile_matched);
+	changed.module.timestamp = 0x6b127d35;
+	TEST_EXPECT(t, reloaded.read_countermeasures().available());
+	TEST_EXPECT(t, reloaded.read_gun_ammunition().build.gun_profile_matched);
 }
 void test_capability_checks(Tests::Context& t)
 {

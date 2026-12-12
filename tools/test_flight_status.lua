@@ -52,6 +52,10 @@ return function(expect)
     expect(display(p.FlightStatusRadar) == "ACM/BORE STT" and display(p.FlightStatusIr) == "LOCK", "radar tracking and IR lock have distinct rows")
     expect(display(p.FlightStatusUncage) == "ON", "uncage command state is readable")
     expect(display(p.FlightStatusCue) == "AUTO HOLD", "cue mode is independent of uncage readback")
+    values[p.McIrControlAvailable], values[p.McIrControlStatus] = 0, 2
+    update()
+    expect(display(p.FlightStatusUncage) == "UNSUPPORTED BUILD", "unrecognized game version is distinguished from waiting")
+    values[p.McIrControlStatus] = 0
     values[p.McSelectedStoreState] = 2
     values[p.McSelectedStoreCountAvailable], values[p.McSelectedStoreFamily] = 1, 1
     values[p.McIrControlAvailable], values[p.McIrSelfTrackEnabled] = 1, 1

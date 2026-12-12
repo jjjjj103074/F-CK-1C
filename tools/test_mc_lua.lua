@@ -755,7 +755,7 @@ for _, profile in ipairs({ "keyboard", "joystick" }) do
         if dcs_commands[name] then forbidden[dcs_commands[name]] = true end
     end
     if profile == "keyboard" then
-        local expected = { ["C"] = "MissileUncageButton", ["2"] = "AirToAirMode", ["3"] = "AirToGroundMode", ["RCtrl+D"] = "DogfightSwitch", ["RShift+D"] = "DogfightCenter", ["RAlt+D"] = "MissileOverride", ["Q"] = "MissileStep", ["I"] = "TMSUp", ["K"] = "TMSDown", ["J"] = "TMSLeft", ["L"] = "TMSRight", ["RShift+I"] = "DMSUp", ["RShift+K"] = "DMSDown", ["RShift+J"] = "DMSLeft", ["RShift+L"] = "DMSRight", ["RCtrl+I"] = "CMSForward", ["RCtrl+K"] = "CMSAft", ["RCtrl+J"] = "CMSLeft", ["RCtrl+L"] = "CMSRight", ["RAlt+I"] = "RadarCursorUp", ["RAlt+K"] = "RadarCursorDown", ["RAlt+J"] = "RadarCursorLeft", ["RAlt+L"] = "RadarCursorRight" }
+        local expected = { ["C"] = "MissileUncageButton", ["RShift+C"] = "MissileSeekerModeCycle", ["2"] = "AirToAirMode", ["3"] = "AirToGroundMode", ["RCtrl+D"] = "DogfightSwitch", ["RShift+D"] = "DogfightCenter", ["RAlt+D"] = "MissileOverride", ["Q"] = "MissileStep", ["I"] = "TMSUp", ["K"] = "TMSDown", ["J"] = "TMSLeft", ["L"] = "TMSRight", ["RShift+I"] = "DMSUp", ["RShift+K"] = "DMSDown", ["RShift+J"] = "DMSLeft", ["RShift+L"] = "DMSRight", ["RCtrl+I"] = "CMSForward", ["RCtrl+K"] = "CMSAft", ["RCtrl+J"] = "CMSLeft", ["RCtrl+L"] = "CMSRight", ["RAlt+I"] = "RadarCursorUp", ["RAlt+K"] = "RadarCursorDown", ["RAlt+J"] = "RadarCursorLeft", ["RAlt+L"] = "RadarCursorRight" }
         local found = {}
         for _, binding in ipairs(bindings.keyCommands) do
             for _, combo in ipairs(binding.combos or {}) do
@@ -763,6 +763,11 @@ for _, profile in ipairs({ "keyboard", "joystick" }) do
                 key = (key ~= "" and key .. "+" or "") .. combo.key
                 if expected[key] then
                     expect(binding.down == device_commands[expected[key]], "mode/step key routes to MC: " .. key)
+                    if key == "RShift+C" then
+                        expect(binding.cockpit_device_id == nil and binding.up == binding.down and
+                            binding.value_down == 1 and binding.value_up == 0,
+                            "seeker mode test key sends an explicit press and release to EFM")
+                    end
                     found[key] = (found[key] or 0) + 1
                 end
             end

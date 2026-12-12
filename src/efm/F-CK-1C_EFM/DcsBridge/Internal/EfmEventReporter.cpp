@@ -93,6 +93,17 @@ void EfmEventReporter::log_damage_integrity_out_of_range(double integrity)
 	write(EventLevel::Error, latest_simulation_time(), message);
 }
 
+void EfmEventReporter::log_seeker_mode_input(int command, float value)
+{
+	char message[128];
+	std::snprintf(message,
+	              sizeof(message),
+	              "seeker_mode_input source=ed_fm_set_command command=%d value=%.9g",
+	              command,
+	              static_cast<double>(value));
+	write(EventLevel::Info, latest_simulation_time(), message);
+}
+
 void EfmEventReporter::log_unknown_command(int command, float value)
 {
 	constexpr int kRoundTripFloatDigits = std::numeric_limits<float>::max_digits10;

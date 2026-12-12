@@ -48,6 +48,31 @@ struct AircraftBuildProfile
 	std::array<std::uint64_t, 5> countermeasure_hashes;
 	std::array<std::uint64_t, 9> infrared_hashes;
 };
+// DCS 2.9.32.30490 與 2.9.33.31054 共用經核對的程式碼、匯出位置及物件布局。
+inline constexpr AircraftBuildProfile kCockpitBase2932Profile{
+	{ 0x6afec04f, 0x68e000, 0x2fe400, 0x51418c51962d3af8ULL },
+	{ { 0x46c1a7daa0c3383fULL,
+	    0x5166f4e210af3452ULL,
+	    0x83981d0b957ef8abULL,
+	    0x2e3707e3ac6b86c4ULL,
+	    0x45d000871e765ccdULL } },
+	{ { 0x41d2d25f18107729ULL,
+	    0x98f33ac9cf396e65ULL,
+	    0x1a2079ded3a1ce88ULL,
+	    0xdf74a7ec2826fc8ULL,
+	    0xec4c08ae667a8ea4ULL,
+	    0x7503bb3a0ff66589ULL,
+	    0xc117d6212af01575ULL,
+	    0x181082bbc1acedb8ULL,
+	    0x6b730569969a099eULL } }
+};
+inline constexpr auto kCockpitBase2933Profile = []
+{
+	auto profile = kCockpitBase2932Profile;
+	profile.gun.timestamp = 0x6b127d35;
+	return profile;
+}();
+
 inline constexpr AircraftBuildProfile kAircraftBuildProfiles[] = {
 	{ { 0x6adbad09, 0x68e000, 0x2fe650, 0xdbd7d715791c239fULL },
 	  { { 0xe4153ccf2d04e7d6ULL,
@@ -64,21 +89,8 @@ inline constexpr AircraftBuildProfile kAircraftBuildProfiles[] = {
 	      0xc117d6212af01575ULL,
 	      0x447f2c8a1a851472ULL,
 	      0x5a587ffbf47695b9ULL } } },
-	{ { 0x6afec04f, 0x68e000, 0x2fe400, 0x51418c51962d3af8ULL },
-	  { { 0x46c1a7daa0c3383fULL,
-	      0x5166f4e210af3452ULL,
-	      0x83981d0b957ef8abULL,
-	      0x2e3707e3ac6b86c4ULL,
-	      0x45d000871e765ccdULL } },
-	  { { 0x41d2d25f18107729ULL,
-	      0x98f33ac9cf396e65ULL,
-	      0x1a2079ded3a1ce88ULL,
-	      0xdf74a7ec2826fc8ULL,
-	      0xec4c08ae667a8ea4ULL,
-	      0x7503bb3a0ff66589ULL,
-	      0xc117d6212af01575ULL,
-	      0x181082bbc1acedb8ULL,
-	      0x6b730569969a099eULL } } },
+	kCockpitBase2932Profile,
+	kCockpitBase2933Profile,
 };
 
 /// @brief 依 PE 建置識別取得已核對的相容資料。

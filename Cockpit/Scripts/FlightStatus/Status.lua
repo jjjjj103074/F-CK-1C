@@ -14,6 +14,7 @@ return function()
     local store_family = get_param_handle(cockpit_params.McSelectedStoreFamily)
     local ir_control = get_param_handle(cockpit_params.McIrControlAvailable)
     local ir_consent = get_param_handle(cockpit_params.McIrSelfTrackEnabled)
+    local ir_control_status = get_param_handle(cockpit_params.McIrControlStatus)
     local store_count = get_param_handle(cockpit_params.McSelectedStoreCount)
     local store_name = get_param_handle(cockpit_params.McSelectedStoreName)
     local store_group = get_param_handle(cockpit_params.McSelectedStoreGroup)
@@ -86,6 +87,7 @@ return function()
         local uncaged = "---"
         if store_family:get() == 1 and store_state:get() == 3 then
             uncaged = ir_control:get() == 1 and (ir_consent:get() == 1 and "ON" or "OFF") or "WAIT"
+            if ir_control:get() == 0 and ir_control_status:get() == 2 then uncaged = "UNSUPPORTED BUILD" end
         end
         if procedure:get() == 3 and store_state:get() == 3 then
             uncaged = uncage_held:get() == 1 and "HELD" or "RELEASED"

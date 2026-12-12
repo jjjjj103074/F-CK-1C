@@ -89,6 +89,7 @@ constexpr ExpectedSemanticCommand kExpectedSemanticCommands[] = {
 	EXPECT_COMMAND(DogfightSwitch, SelectDogfightMode),
 	EXPECT_COMMAND(MissileUncage, ToggleMissileUncage),
 	EXPECT_COMMAND(MissileUncageButton, SetMissileUncage),
+	EXPECT_COMMAND(MissileSeekerModeCycle, CycleIrSeekerMode),
 	EXPECT_COMMAND(WeaponRelease, SetWeaponRelease),
 	EXPECT_COMMAND(TMSUp, SetTmsUp),
 	EXPECT_COMMAND(TMSDown, PressTmsDown),
@@ -168,6 +169,8 @@ void test_inactive_cockpit_binding_value_rules(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, step_release.command.value_normalized, 0.0, kTolerance);
 	const auto toggle_release = DcsBridge::inspect_command_binding(DcsIds::Commands::MissileUncage, 0.0F);
 	TEST_EXPECT(context, toggle_release.status == DcsBridge::DcsCommandMappingStatus::IgnoredRelease);
+	const auto seeker_mode_release = DcsBridge::inspect_command_binding(DcsIds::Commands::MissileSeekerModeCycle, 0.0F);
+	TEST_EXPECT(context, seeker_mode_release.status == DcsBridge::DcsCommandMappingStatus::IgnoredRelease);
 	const DcsBridge::DcsCommandMapping press_release =
 	    DcsBridge::inspect_command_binding(DcsIds::Commands::TMSDown, 0.0F);
 	TEST_EXPECT(context, press_release.status == DcsBridge::DcsCommandMappingStatus::IgnoredRelease);
