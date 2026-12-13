@@ -24,18 +24,24 @@ if ($actualHash -ne $profile.EfmBuildToolsInstallerSha256) {
 $arguments = @('--quiet', '--wait', '--norestart', '--nocache', '--installPath', ('"{0}"' -f $InstallPath),
     '--config', ('"{0}"' -f $config))
 $startedAt = [DateTime]::UtcNow
-$process = Start-Process -FilePath $bootstrapper -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
-if ($process.ExitCode -notin @(0, 3010)) {
-    # 保存這次安裝失敗的診斷紀錄
+try {
+    $process = Start-Process -FilePath $bootstrapper -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+    if ($process.ExitCode -notin @(0, 3010)) {
+        throw "Build Tools 安裝失敗（結束碼 $($process.ExitCode)）。"
+    }
+
+    # 核對安裝路徑與工具版本
+    $msbuild = Join-Path $InstallPath 'MSBuild\Current\Bin\MSBuild.exe'
+    & (Join-Path $PSScriptRoot 'check_efm_toolchain.ps1') -RepoRoot $RepoRoot -MsBuildPath $msbuild | Out-Host
+}
+catch {
+    # 保存失敗安裝或驗證的診斷紀錄
     $diagnostics = Join-Path $directory 'efm-buildtools-diagnostics'
     [IO.Directory]::CreateDirectory($diagnostics) | Out-Null
     Get-ChildItem -LiteralPath $env:TEMP -Filter 'dd_*.log' -File |
         Where-Object LastWriteTimeUtc -ge $startedAt |
-        Copy-Item -Destination $diagnostics
-    throw "Build Tools 安裝失敗（結束碼 $($process.ExitCode)）。診斷目錄：$diagnostics"
+        Copy-Item -Destination $diagnostics -ErrorAction Continue
+    Write-Host "Build Tools 診斷目錄：$diagnostics"
+    throw
 }
-
-# 核對安裝路徑與工具版本
-$msbuild = Join-Path $InstallPath 'MSBuild\Current\Bin\MSBuild.exe'
-& (Join-Path $PSScriptRoot 'check_efm_toolchain.ps1') -RepoRoot $RepoRoot -MsBuildPath $msbuild | Out-Host
 Write-Output $msbuild

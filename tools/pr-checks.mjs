@@ -8,6 +8,7 @@ const tests = 'src/efm/f-ck-1c_efm_tests/';
 const dllPath = 'bin/f-ck-1c_efm.dll';
 const cpp = /\.(c|cc|cpp|cxx|h|hh|hpp|hxx|inc|inl|ipp|tpp)$/i;
 
+/** 依變更路徑與驗證階段回傳各項檢查是否執行 */
 export function selectChecks(files, phase = 'Submission') {
     if (!['Submission', 'Merge'].includes(phase)) throw new Error('Unknown validation phase.');
     files = files.map(file => file.toLowerCase());
