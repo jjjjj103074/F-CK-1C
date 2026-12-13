@@ -128,17 +128,25 @@ try {
         $script:testBuild = Invoke-EfmNativeBuild -RepoRoot $RepoRoot -Target Tests -MsBuildPath $MsBuildPath -LogDirectory $ReportDirectory -Analyze:$run.analysis
     } $run.native
     Invoke-ValidationStep '原生測試' {
-        # 保留原生測試輸出並限制執行時間
-        $stdout = Join-Path $ReportDirectory 'native-tests.log'
-        $stderr = Join-Path $ReportDirectory 'native-tests-stderr.log'
-        $test = Start-Process -FilePath $script:testBuild.Output -WorkingDirectory $RepoRoot -WindowStyle Hidden -PassThru `
-            -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+        # 收集原生測試輸出並維持可用的行程控制代碼
+        $start = [Diagnostics.ProcessStartInfo]::new($script:testBuild.Output)
+        $start.WorkingDirectory = $RepoRoot
+        $start.UseShellExecute = $false
+        $start.CreateNoWindow = $true
+        $start.RedirectStandardOutput = $true
+        $start.RedirectStandardError = $true
+        $test = [Diagnostics.Process]::Start($start)
         try {
+            $stdout = $test.StandardOutput.ReadToEndAsync()
+            $stderr = $test.StandardError.ReadToEndAsync()
+
+            # 終止逾時測試並核對正常結束的狀態碼
             if (-not $test.WaitForExit(60000)) {
                 $test.Kill()
                 throw '原生測試逾時（60 秒）。'
             }
-            Get-Content -LiteralPath $stdout, $stderr | Out-Host
+            $output = $stdout.GetAwaiter().GetResult() + $stderr.GetAwaiter().GetResult()
+            $output | Tee-Object -FilePath (Join-Path $ReportDirectory 'native-tests.log') | Out-Host
             if ($test.ExitCode -ne 0) { throw "原生測試失敗（結束碼 $($test.ExitCode)）。" }
         }
         finally { $test.Dispose() }
