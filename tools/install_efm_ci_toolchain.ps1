@@ -1,4 +1,4 @@
-﻿# 依儲存庫配方安裝固定工具鏈，輸出已核對版本的 MSBuild 路徑
+﻿# 依儲存庫配方安裝固定工具鏈，回傳 MSBuild 與 SDK 根目錄
 param([string]$RepoRoot = '', [Parameter(Mandatory = $true)][string]$InstallPath)
 
 Set-StrictMode -Version Latest
@@ -20,6 +20,9 @@ if ($actualHash -ne $profile.EfmBuildToolsInstallerSha256) {
     throw "Build Tools 安裝檔 SHA-256 不符。預期：$($profile.EfmBuildToolsInstallerSha256)；實際：$actualHash。"
 }
 
+# 準備與參考 DLL 一致的 SDK 修補版本
+$sdkRoot = & (Join-Path $PSScriptRoot 'install_efm_ci_sdk.ps1') -Profile $profile -Directory $directory
+
 # 安裝配方指定的元件
 $arguments = @('--quiet', '--wait', '--norestart', '--nocache', '--installPath', ('"{0}"' -f $InstallPath),
     '--config', ('"{0}"' -f $config))
@@ -32,7 +35,7 @@ try {
 
     # 核對安裝路徑與工具版本
     $msbuild = Join-Path $InstallPath 'MSBuild\Current\Bin\MSBuild.exe'
-    & (Join-Path $PSScriptRoot 'check_efm_toolchain.ps1') -RepoRoot $RepoRoot -MsBuildPath $msbuild | Out-Host
+    & (Join-Path $PSScriptRoot 'check_efm_toolchain.ps1') -RepoRoot $RepoRoot -MsBuildPath $msbuild -SdkRoot $sdkRoot | Out-Host
 }
 catch {
     # 保存失敗安裝或驗證的診斷紀錄
@@ -44,4 +47,4 @@ catch {
     Write-Host "Build Tools 診斷目錄：$diagnostics"
     throw
 }
-Write-Output $msbuild
+[pscustomobject]@{ MsBuild = $msbuild; SdkRoot = $sdkRoot }

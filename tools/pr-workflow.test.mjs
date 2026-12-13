@@ -230,6 +230,7 @@ test('both Windows jobs install the pinned tools only when a native build is pla
         assert.ok(install > job.indexOf('id: plan'));
         assert.ok(validate > install);
         assert.match(job, /EFM_CI_MSBUILD_PATH: \$\{\{ steps\.toolchain\.outputs\.msbuild_path \}\}/);
+        assert.match(job, /EFM_CI_SDK_ROOT: \$\{\{ steps\.toolchain\.outputs\.sdk_root \}\}/);
     }
     const prepare = jobs[1].indexOf('./tools/prepare_efm_merge.ps1');
     assert.ok(prepare >= 0 && prepare < jobs[1].indexOf('./tools/install_efm_ci_toolchain.ps1'));

@@ -96,12 +96,14 @@ jobs:
         if: needs.validation-plan.outputs.mode == 'full' && (steps.plan.outputs.dll == 'true' || steps.plan.outputs.native == 'true')
         shell: pwsh
         run: |
-          $msbuild = ./tools/install_efm_ci_toolchain.ps1 -InstallPath "$env:RUNNER_TEMP\efm-buildtools"
-          "msbuild_path=$msbuild" >> $env:GITHUB_OUTPUT
+          $toolchain = ./tools/install_efm_ci_toolchain.ps1 -InstallPath "$env:RUNNER_TEMP\efm-buildtools"
+          "msbuild_path=$($toolchain.MsBuild)" >> $env:GITHUB_OUTPUT
+          "sdk_root=$($toolchain.SdkRoot)" >> $env:GITHUB_OUTPUT
       - name: DLL 與原生測試
         if: needs.validation-plan.outputs.mode == 'full'
         env:
           EFM_CI_MSBUILD_PATH: ${{ steps.toolchain.outputs.msbuild_path }}
+          EFM_CI_SDK_ROOT: ${{ steps.toolchain.outputs.sdk_root }}
         shell: pwsh
         run: |
           powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/validate_efm.ps1 -Phase Submission -Checks '${{ steps.plan.outputs.checks }}' -ExpectedHead $env:PR_HEAD -ReportDirectory "$env:RUNNER_TEMP\efm-submission"
@@ -180,12 +182,14 @@ jobs:
         if: needs.validation-plan.outputs.mode == 'full' && (steps.plan.outputs.dll == 'true' || steps.plan.outputs.native == 'true')
         shell: pwsh
         run: |
-          $msbuild = ./tools/install_efm_ci_toolchain.ps1 -InstallPath "$env:RUNNER_TEMP\efm-buildtools"
-          "msbuild_path=$msbuild" >> $env:GITHUB_OUTPUT
+          $toolchain = ./tools/install_efm_ci_toolchain.ps1 -InstallPath "$env:RUNNER_TEMP\efm-buildtools"
+          "msbuild_path=$($toolchain.MsBuild)" >> $env:GITHUB_OUTPUT
+          "sdk_root=$($toolchain.SdkRoot)" >> $env:GITHUB_OUTPUT
       - name: DLL 與原生測試
         if: needs.validation-plan.outputs.mode == 'full'
         env:
           EFM_CI_MSBUILD_PATH: ${{ steps.toolchain.outputs.msbuild_path }}
+          EFM_CI_SDK_ROOT: ${{ steps.toolchain.outputs.sdk_root }}
         shell: pwsh
         run: |
           powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$env:RUNNER_TEMP\efm-prepared-merge\controller\validate_efm.ps1" -Phase Merge -Checks '${{ steps.plan.outputs.checks }}' -RepoRoot "$env:GITHUB_WORKSPACE" -ExpectedHead $env:PR_HEAD -SubmittedDllPath "$env:RUNNER_TEMP\efm-prepared-merge\pr-uploaded.dll" -ReportDirectory "$env:RUNNER_TEMP\efm-merge"

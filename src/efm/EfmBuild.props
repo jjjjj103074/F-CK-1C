@@ -12,6 +12,10 @@
     <!-- 固定版 Build Tools 安裝檔及雜湊供 CI 建置使用 -->
     <EfmBuildToolsInstallerUrl>https://download.visualstudio.microsoft.com/download/pr/e5f740e0-92f9-49d7-ab3b-5d17b84108fd/283d526008bf3ac56ec2c6aeb3102b8ca68b9af75643c8f5d0ee58060a1886bb/vs_BuildTools.exe</EfmBuildToolsInstallerUrl>
     <EfmBuildToolsInstallerSha256>283D526008BF3AC56EC2C6AEB3102B8CA68B9AF75643C8F5D0EE58060A1886BB</EfmBuildToolsInstallerSha256>
+    <!-- 固定 SDK 修補版本及兩個官方套件的雜湊 -->
+    <EfmWindowsSdkPackageVersion>10.0.26100.8249</EfmWindowsSdkPackageVersion>
+    <EfmWindowsSdkCppSha256>F8787B2F6678164AE789BDCA6247E696C2A0F529A39CEB969D6EF3D69A987131</EfmWindowsSdkCppSha256>
+    <EfmWindowsSdkCppX64Sha256>DBA411916AFDD47C99FECDF7D5558DF7679D291DC338746590AE9ADF5FD0511B</EfmWindowsSdkCppX64Sha256>
     <EfmRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..').TrimEnd('\'))</EfmRepoRoot>
     <EfmCanonicalSourceRoot>D:\efm-repro</EfmCanonicalSourceRoot>
     <VCToolsVersion>$(EfmVCToolsVersion)</VCToolsVersion>
@@ -23,6 +27,11 @@
     <CLRSupport>false</CLRSupport>
     <CodeAnalysisRuleSet>NativeRecommendedRules.ruleset</CodeAnalysisRuleSet>
     <CodeAnalysisTreatWarningsAsErrors>true</CodeAnalysisTreatWarningsAsErrors>
+  </PropertyGroup>
+  <!-- CI 使用相同隔離目錄中的 Windows SDK 與 UCRT -->
+  <PropertyGroup Condition="'$(EFM_CI_SDK_ROOT)' != ''">
+    <WindowsSdkDir_10>$(EFM_CI_SDK_ROOT)\</WindowsSdkDir_10>
+    <UniversalCRTSdkDir_10>$(EFM_CI_SDK_ROOT)\</UniversalCRTSdkDir_10>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>

@@ -26,7 +26,10 @@ function Get-EfmBuildProfile {
     $values = @{}
     $names = @('EfmPlatformToolset', 'EfmHostArchitecture', 'EfmVCToolsVersion', 'EfmWindowsSdkVersion',
         'EfmCompilerVersion', 'EfmLinkerVersion', 'EfmCanonicalSourceRoot', 'EfmMsBuildVersion')
-    if ($IncludeInstaller) { $names += 'EfmBuildToolsInstallerUrl', 'EfmBuildToolsInstallerSha256' }
+    if ($IncludeInstaller) {
+        $names += 'EfmBuildToolsInstallerUrl', 'EfmBuildToolsInstallerSha256',
+            'EfmWindowsSdkPackageVersion', 'EfmWindowsSdkCppSha256', 'EfmWindowsSdkCppX64Sha256'
+    }
     foreach ($name in $names) {
         $nodes = $document.GetElementsByTagName($name)
         if ($nodes.Count -ne 1 -or [string]::IsNullOrWhiteSpace($nodes[0].InnerText)) {
@@ -67,7 +70,9 @@ function Assert-EfmToolchain {
     $toolchain = [IO.Path]::GetFullPath($ToolchainRoot).TrimEnd('\')
     $instance = [IO.Directory]::GetParent($toolchain).Parent.Parent.Parent.FullName
     if (-not $MsBuildPath) { $MsBuildPath = Join-Path $instance 'MSBuild\Current\Bin\MSBuild.exe' }
-    if (-not $SdkRoot) { $SdkRoot = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10' }
+    if (-not $SdkRoot) {
+        $SdkRoot = if ($env:EFM_CI_SDK_ROOT) { $env:EFM_CI_SDK_ROOT } else { Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10' }
+    }
     $allowedBuilds = @((Join-Path $instance 'MSBuild\Current\Bin\MSBuild.exe'), (Join-Path $instance 'MSBuild\Current\Bin\amd64\MSBuild.exe'))
     if ([IO.Path]::GetFullPath($MsBuildPath) -notin $allowedBuilds) { throw '請使用同一套 Visual Studio 的 MSBuild。' }
     foreach ($tool in @(
