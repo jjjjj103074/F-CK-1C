@@ -51,6 +51,7 @@ struct ParamExporterFixture
 	DcsBridge::Internal::ParamExporter exporter;
 };
 
+/// @brief 建立含兩具引擎、操縱、燃油與懸吊資料的參數匯出狀態。
 DcsBridge::ParamExportState make_state()
 {
 	DcsBridge::ParamExportState state = {};
@@ -79,6 +80,7 @@ DcsBridge::ParamExportState make_state()
 	return state;
 }
 
+/// @brief 讀取指定參數並斷言映射存在，回傳測試比較用的數值。
 double require_param(Tests::Context& context, unsigned index, const DcsBridge::ParamExportState& state)
 {
 	const std::optional<double> value = DcsBridge::get_param(index, state);
@@ -86,6 +88,7 @@ double require_param(Tests::Context& context, unsigned index, const DcsBridge::P
 	return value.value_or(0.0);
 }
 
+/// @brief 核對輪位、操縱軸及油門的參數匯出值。
 void test_wheel_and_control_params(Tests::Context& context)
 {
 	using namespace DcsIds::Params;
@@ -99,6 +102,7 @@ void test_wheel_and_control_params(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, require_param(context, ThrottleLeft, state), 0.8, kTolerance);
 }
 
+/// @brief 核對燃油與引擎參數的匯出值，並確認未知參數沒有對應值。
 void test_service_and_engine_params(Tests::Context& context)
 {
 	using namespace DcsIds::Params;
@@ -117,6 +121,7 @@ void test_service_and_engine_params(Tests::Context& context)
 	TEST_EXPECT(context, !DcsBridge::get_param(999999, state).has_value());
 }
 
+/// @brief 依宣告的參數代號核對相容性回傳值。
 void test_declared_compatibility_params(Tests::Context& context)
 {
 	using namespace DcsIds::Params;
@@ -155,6 +160,7 @@ void test_declared_compatibility_params(Tests::Context& context)
 	}
 }
 
+/// @brief 依原始 DCS 索引核對已觀察的相容性回傳值。
 void test_observed_raw_compatibility_param_ids(Tests::Context& context)
 {
 	const DcsBridge::ParamExportState state = make_state();
@@ -164,6 +170,7 @@ void test_observed_raw_compatibility_param_ids(Tests::Context& context)
 	}
 }
 
+/// @brief 確認依賴懸吊或大氣資料的參數會標記缺失類別。
 void test_missing_required_data_is_identified(Tests::Context& context)
 {
 	using namespace DcsIds::Params;
@@ -180,6 +187,7 @@ void test_missing_required_data_is_identified(Tests::Context& context)
 	TEST_EXPECT(context, !DcsBridge::missing_param_data(InternalFuel, state));
 }
 
+/// @brief 核對已支援參數的數值與未知索引的狀態。
 void test_param_export_values_and_unknown(Tests::Context& context)
 {
 	using namespace DcsIds::Params;
@@ -197,6 +205,7 @@ void test_param_export_values_and_unknown(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, unknown.value, 0.0, kTolerance);
 }
 
+/// @brief 區分啟動階段的相容值與運轉階段缺少必要資料。
 void test_param_data_availability_classification(Tests::Context& context)
 {
 	using namespace DcsIds::Params;
@@ -204,6 +213,8 @@ void test_param_data_availability_classification(Tests::Context& context)
 	output.simulation_time_s = 5.0;
 	output.availability.atmosphere = false;
 	output.availability.suspension[0] = false;
+
+	// 核對啟動後尚未收到資料時的相容狀態
 	const DcsBridge::ParamExportAvailabilityHistory initial_history;
 	const DcsBridge::ParamExportResult initial =
 	    DcsBridge::resolve_param(LeftEngineTemperature, output, initial_history);
@@ -212,6 +223,8 @@ void test_param_data_availability_classification(Tests::Context& context)
 	const DcsBridge::ParamExportResult initial_suspension =
 	    DcsBridge::resolve_param(NoseWheelYaw, output, initial_history);
 	TEST_EXPECT(context, initial_suspension.status == DcsBridge::ParamExportStatus::StartCompatibility);
+
+	// 確認曾有資料時再缺失會列為運轉錯誤
 	DcsBridge::ParamExportAvailabilityHistory available_history;
 	available_history.atmosphere_available = true;
 	available_history.nose_suspension_available = true;
@@ -225,6 +238,7 @@ void test_param_data_availability_classification(Tests::Context& context)
 	TEST_EXPECT(context, missing_suspension.missing_data == DcsBridge::ParamDataCategory::Suspension);
 }
 
+/// @brief 檢查匯出器對已觀察原始索引回傳預期值。
 void expect_observed_raw_param_exports(Tests::Context& context,
                                        DcsBridge::Internal::ParamExporter& exporter,
                                        const Core::FrameOutput& output)
@@ -235,6 +249,7 @@ void expect_observed_raw_param_exports(Tests::Context& context,
 	}
 }
 
+/// @brief 確認已知相容參數未被誤記為缺資料。
 void expect_known_param_log_is_clean(Tests::Context& context, const std::string& content)
 {
 	TEST_EXPECT(context, content.find("index=112 missing") == std::string::npos);
@@ -245,6 +260,7 @@ void expect_known_param_log_is_clean(Tests::Context& context, const std::string&
 	TEST_EXPECT(context, content.find("index=2132 missing") == std::string::npos);
 }
 
+/// @brief 確認相容參數可讀，重複查詢同一未知索引只記錄一次。
 void test_param_exporter_known_and_unknown_logging(Tests::Context& context)
 {
 	using namespace DcsIds::Params;
@@ -257,6 +273,8 @@ void test_param_exporter_known_and_unknown_logging(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, fixture.exporter.read(LeftEngineTemperature, output), 0.0, kTolerance);
 	TEST_EXPECT_NEAR(context, fixture.exporter.read(ApuCoreRelatedRpm, output), 1.0, kTolerance);
 	expect_observed_raw_param_exports(context, fixture.exporter, output);
+
+	// 重複查詢未知索引並核對單次診斷及總次數
 	TEST_EXPECT_NEAR(context, fixture.exporter.read(999999, output), 0.0, kTolerance);
 	TEST_EXPECT_NEAR(context, fixture.exporter.read(999999, output), 0.0, kTolerance);
 	fixture.event_reporter.log_release(output.simulation_time_s);
@@ -270,6 +288,7 @@ void test_param_exporter_known_and_unknown_logging(Tests::Context& context)
 	            content.find("kind=unknown_param id=999999 total=2 flight_release_summary") != std::string::npos);
 }
 
+/// @brief 核對缺失運轉資料時的參數值與錯誤紀錄。
 void test_param_exporter_runtime_data_error(Tests::Context& context)
 {
 	using namespace DcsIds::Params;
@@ -286,6 +305,8 @@ void test_param_exporter_runtime_data_error(Tests::Context& context)
 	                 fixture.exporter.read(LeftEngineTemperature, available),
 	                 kExpectedLeftEngineTemperatureC,
 	                 kTolerance);
+
+	// 模擬大氣資料中斷並核對回傳值與診斷
 	Core::FrameOutput missing = available;
 	missing.simulation_time_s = 7.0;
 	missing.availability.atmosphere = false;

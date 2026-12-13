@@ -15,4 +15,5 @@ jobs:
       contents: read
       actions: read
       pull-requests: read
+    # 保留提交、合併與摘要共用的 PR 驗證入口
     uses: ./.github/workflows/pr-native-checks.yml

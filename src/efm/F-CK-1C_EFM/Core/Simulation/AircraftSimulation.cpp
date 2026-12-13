@@ -20,12 +20,14 @@ constexpr long double kNanosecondsPerSecond = 1'000'000'000.0L;
 constexpr double kColdStartThrottle = 0.0;
 constexpr double kHotAirStartThrottle = 0.5;
 
+/// @brief 依啟動模式設定左右油門桿初值，空中熱車使用半油門。
 Core::ThrottleLeverSignal make_initial_throttle_levers(Core::StartMode start_mode)
 {
 	const double throttle = start_mode == Core::StartMode::HotAir ? kHotAirStartThrottle : kColdStartThrottle;
 	return { throttle, throttle };
 }
 
+/// @brief 將機內及掛點燃油配置轉成系統初始燃油資料。
 Core::Systems::FlightFuelState make_system_fuel_state(const Core::Simulation::FlightFuelLoad& load)
 {
 	Core::Systems::FlightFuelState result;
@@ -38,6 +40,7 @@ Core::Systems::FlightFuelState make_system_fuel_state(const Core::Simulation::Fl
 	return result;
 }
 
+/// @brief 由飛行初始配置組合系統模式、燃油、油門及遙測接收器。
 Core::Systems::FlightSetupContext make_system_setup(const Core::Simulation::FlightSetupContext& setup)
 {
 	return { setup.start_mode,
@@ -46,6 +49,7 @@ Core::Systems::FlightSetupContext make_system_setup(const Core::Simulation::Flig
 		     setup.debug_telemetry };
 }
 
+/// @brief 建立並回傳氣動力、推進、地面交互及質量模型，建立失敗時附上模型執行脈絡。
 Core::Simulation::SimulationModels make_fck1c_simulation_models()
 {
 	Core::Simulation::SimulationModels models;
@@ -173,35 +177,48 @@ void AircraftSimulation::apply_frame_input(const FrameInput& input)
 
 FrameOutput AircraftSimulation::step(const FrameInput& input)
 {
+	// 更新飛機輸入、時鐘與空速
 	apply_frame_input(input);
 	begin_frame(input.dt_s);
 	update_airspeed(aircraft_state_);
+
+	// 更新燃油設定並推進系統流程
 	system_pipeline_.begin_fuel_frame(gameplay_.options.infinite_fuel);
 	const AircraftObservation observation = make_aircraft_observation(aircraft_state_);
 	const Systems::AircraftDataSnapshot aircraft = system_pipeline_.step({ input, observation, scheduled_time() });
+
+	// 執行模擬模型
 	const SimulationResult& simulation =
 	    simulation_pipeline_.step({ aircraft, aircraft_state_, input, gameplay_.options.easy_flight });
+
+	// 組合飛行快照
 	return make_frame_output(aircraft, simulation, input.availability);
 }
 
 void AircraftSimulation::begin_frame(double dt_s)
 {
+	// 驗證模擬步長
 	if (!std::isfinite(dt_s) || dt_s < 0.0)
 	{
 		throw std::invalid_argument("AircraftSimulation dt_s must be finite and non-negative.");
 	}
+
+	// 推進時鐘與快照序號
 	simulation_time_s_ += dt_s;
 	++cockpit_snapshot_revision_;
 }
 
 Systems::SystemScheduledTime AircraftSimulation::scheduled_time() const
 {
+	// 換算為奈秒並驗證整數範圍
 	const long double nanoseconds = static_cast<long double>(simulation_time_s_) * kNanosecondsPerSecond;
 	constexpr long double maximum = static_cast<long double>((std::numeric_limits<std::int64_t>::max)());
 	if (nanoseconds > maximum)
 	{
 		throw std::overflow_error("AircraftSimulation exceeded its time range.");
 	}
+
+	// 將模擬時間四捨五入至奈秒
 	return Systems::SystemScheduledTime(static_cast<std::int64_t>(std::llround(nanoseconds)));
 }
 

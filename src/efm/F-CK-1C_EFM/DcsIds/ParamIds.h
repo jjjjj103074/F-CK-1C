@@ -6,6 +6,7 @@ namespace DcsIds
 {
 namespace Params
 {
+// DCS 懸吊與煞車查詢索引
 static constexpr unsigned NoseWheelYaw = ED_FM_SUSPENSION_0_WHEEL_YAW;
 static constexpr unsigned NoseWheelSpin = ED_FM_SUSPENSION_0_WHEEL_SELF_ATTITUDE;
 static constexpr unsigned LeftMainWheelYawCompatibility = ED_FM_SUSPENSION_1_WHEEL_YAW;
@@ -45,7 +46,7 @@ static constexpr unsigned ApuRelatedThrust = ED_FM_ENGINE_0_RELATED_THRUST;
 static constexpr unsigned LeftPropellerPitch = ED_FM_PROPELLER_1_PITCH;
 static constexpr unsigned LeftEngineFuelFlow = ED_FM_ENGINE_1_FUEL_FLOW;
 static constexpr unsigned LeftEngineFanPhase = ED_FM_ENGINE_1_FAN_PHASE;
-// The bundled SDK leaves 131 unnamed.
+// SDK 未命名的左引擎相容查詢索引
 static constexpr unsigned LeftEngineFlowSpeedCompatibility = 131;
 static constexpr unsigned LeftEngineCoreRpm = ED_FM_ENGINE_1_CORE_RPM;
 static constexpr unsigned LeftEngineRpm = ED_FM_ENGINE_1_RPM;
@@ -61,7 +62,7 @@ static constexpr unsigned LeftEngineTemperature = ED_FM_ENGINE_1_TEMPERATURE;
 static constexpr unsigned RightPropellerPitch = ED_FM_PROPELLER_2_PITCH;
 static constexpr unsigned RightEngineFuelFlow = ED_FM_ENGINE_2_FUEL_FLOW;
 static constexpr unsigned RightEngineFanPhase = ED_FM_ENGINE_2_FAN_PHASE;
-// The bundled SDK leaves 231 unnamed.
+// SDK 未命名的右引擎相容查詢索引
 static constexpr unsigned RightEngineFlowSpeedCompatibility = 231;
 static constexpr unsigned RightEngineCoreRpm = ED_FM_ENGINE_2_CORE_RPM;
 static constexpr unsigned RightEngineRpm = ED_FM_ENGINE_2_RPM;
@@ -86,7 +87,7 @@ static constexpr unsigned CockpitPressurization = ED_FM_COCKPIT_PRESSURIZATION_O
 static constexpr unsigned CockpitAltimeterPressureSetting = ED_FM_COCKPIT_ALTIMETER_PRESSURE_SETTING_MM_HG;
 static constexpr unsigned InterruptRefuel = ED_FM_INTERRUPT_REFUEL;
 
-// DCS queried these indices, but the bundled SDK does not define their meaning.
+// DCS 相容查詢索引，SDK 未定義其意義
 static constexpr unsigned UnknownCompatibility2134 = 2134;
 static constexpr unsigned UnknownCompatibility2135 = 2135;
 static constexpr unsigned UnknownCompatibility2136 = 2136;

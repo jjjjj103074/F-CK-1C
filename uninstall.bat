@@ -1,7 +1,8 @@
 @echo off
-rem Simple uninstaller: removes Saved Games\DCS\Mods\aircraft\F-CK-1C
-rem Usage: uninstall.bat [SavedGamesRoot]
+rem 確認後移除指定 DCS 使用者資料目錄中的模組
+rem 使用方式 uninstall.bat [DCS 使用者資料目錄]
 
+rem 取得待移除的模組路徑
 set MOD_NAME=F-CK-1C
 
 if not "%~1"=="" (
@@ -12,6 +13,7 @@ if not "%~1"=="" (
 
 set DST=%TARGET_ROOT%\Mods\aircraft\%MOD_NAME%
 
+rem 要求輸入確認文字
 echo This will remove "%DST%" if it exists.
 set /p CONFIRM=Type YES to proceed: 
 if /I not "%CONFIRM%"=="YES" (
@@ -20,6 +22,7 @@ if /I not "%CONFIRM%"=="YES" (
   exit /b 1
 )
 
+rem 移除模組目錄並確認結果
 if exist "%DST%" (
   rmdir /S /Q "%DST%"
   if exist "%DST%" (

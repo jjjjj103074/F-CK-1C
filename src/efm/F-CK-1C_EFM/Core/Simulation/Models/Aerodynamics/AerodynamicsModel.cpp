@@ -9,6 +9,7 @@ namespace
 constexpr std::size_t kPrimaryEffectCapacity = 7;
 constexpr std::size_t kSupplementalEffectCapacity = 4;
 
+/// @brief 要求各主要舵面的實際角度均為有限值。
 void validate_primary_surface_positions(const Core::FlightControlActuatorState& primary)
 {
 	const double positions[] = { primary.symmetric_stabilator.position_rad,
@@ -30,6 +31,7 @@ namespace Simulation
 {
 struct AerodynamicsModel::Implementation
 {
+	/// @brief 驗證指定的模型設定並配置主要與補充效應容器。
 	explicit Implementation(const AerodynamicsConfig& model_config)
 	    : config(model_config)
 	{
@@ -38,10 +40,15 @@ struct AerodynamicsModel::Implementation
 		result.supplemental_effects.reserve(kSupplementalEffectCapacity);
 	}
 
+	/// @brief 從系統與飛機輸入組合氣動計算資料。
 	AerodynamicsPhysics::AerodynamicsFrameInput make_frame_input(const AerodynamicsModelInput& input) const;
+	/// @brief 依飛機狀態與縫翼位置更新動壓、係數與作用點。
 	void update_conditions(const AerodynamicsModelInput& input);
+	/// @brief 用指定氣動輸入計算並保存主要氣動力效應。
 	void record_primary(const AerodynamicsPhysics::AerodynamicsFrameInput& input);
+	/// @brief 用指定氣動輸入計算並保存補充力與力矩效應。
 	void record_supplemental(const AerodynamicsPhysics::AerodynamicsFrameInput& input);
+	/// @brief 依單幀輸入重算氣動力、力矩與震動幅度，回傳內部結果參考。
 	const AerodynamicsResult& step(const AerodynamicsModelInput& input);
 
 	const AerodynamicsConfig config;
@@ -54,6 +61,7 @@ AerodynamicsPhysics::AerodynamicsFrameInput AerodynamicsModel::Implementation::m
 {
 	const AircraftState& observation = input.observation;
 	AerodynamicsPhysics::AerodynamicsFrameInput frame;
+	// 複製飛機姿態、氣流與角速率
 	frame.center_of_mass_body_m = observation.center_of_mass_body_m;
 	frame.mach = observation.mach;
 	frame.angle_of_attack_rad = observation.angle_of_attack_rad;
@@ -63,12 +71,16 @@ AerodynamicsPhysics::AerodynamicsFrameInput AerodynamicsModel::Implementation::m
 	frame.pitch_rate_rad_s = observation.pitch_rate_rad_s;
 	frame.roll_rate_rad_s = observation.roll_rate_rad_s;
 	frame.yaw_rate_rad_s = observation.yaw_rate_rad_s;
+
+	// 複製舵面與起落架位置
 	frame.symmetric_stabilator_position_rad = input.primary.symmetric_stabilator.position_rad;
 	frame.differential_flaperon_position_rad = input.primary.differential_flaperon.position_rad;
 	frame.rudder_position_rad = input.primary.rudder.position_rad;
 	frame.airbrake_position_normalized = input.secondary.airbrake_position_normalized;
 	frame.flaps_position_normalized = input.secondary.flaps_position_normalized;
 	frame.gear_position_normalized = input.landing_gear.position_normalized;
+
+	// 保存機身完整度與模型選項
 	frame.left_wing_integrity_0_1 = input.integrity.left_wing_0_1;
 	frame.right_wing_integrity_0_1 = input.integrity.right_wing_0_1;
 	frame.tail_integrity_0_1 = input.integrity.tail_0_1;
@@ -119,13 +131,20 @@ void AerodynamicsModel::Implementation::record_supplemental(const AerodynamicsPh
 
 const AerodynamicsResult& AerodynamicsModel::Implementation::step(const AerodynamicsModelInput& input)
 {
+	// 驗證舵面角度並重設效應容器
 	validate_primary_surface_positions(input.primary);
 	result.primary_effects.clear();
 	result.supplemental_effects.clear();
+
+	// 組合氣動計算條件與輸入
 	update_conditions(input);
 	const AerodynamicsPhysics::AerodynamicsFrameInput frame = make_frame_input(input);
+
+	// 保存主要與補充氣動效應
 	record_primary(frame);
 	record_supplemental(frame);
+
+	// 更新震動幅度
 	result.shake_amplitude_normalized = AerodynamicsPhysics::update_aerodynamic_shake(state, config, frame);
 	return result;
 }

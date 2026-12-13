@@ -17,11 +17,13 @@ constexpr std::chrono::milliseconds kCsvFlushInterval(100);
 constexpr std::size_t kErrorMessageCapacity = 1400;
 constexpr long double kNanosecondsPerSecond = 1'000'000'000.0L;
 
+/// @brief 取得目前系統錯誤碼，無錯誤碼時回傳一般輸出入錯誤。
 int io_error_code()
 {
 	return errno != 0 ? errno : EIO;
 }
 
+/// @brief 依 CSV 引號規則附加欄位文字。
 void append_csv_cell(std::string& output, const std::string& value)
 {
 	const bool quote = value.find_first_of(",\"\r\n") != std::string::npos;
@@ -30,6 +32,8 @@ void append_csv_cell(std::string& output, const std::string& value)
 		output += value;
 		return;
 	}
+
+	// 以成對雙引號轉義欄位中的雙引號
 	output += '"';
 	for (char character : value)
 	{
@@ -40,6 +44,7 @@ void append_csv_cell(std::string& output, const std::string& value)
 	output += '"';
 }
 
+/// @brief 加入逗號與格式化的遙測值，空值填連字號。
 void append_csv_value(std::string& output, const std::optional<Core::DebugTelemetryValue>& value)
 {
 	output += ',';
@@ -67,6 +72,8 @@ DebugMailboxRead LatestDebugBatchMailbox::wait_until(const std::chrono::steady_c
 	{
 		return pending_.has_value() || stopping_ || requested_flush_ > completed_flush_;
 	};
+
+	// 依是否有期限等待信箱
 	if (deadline == std::chrono::steady_clock::time_point::max())
 	{
 		condition_.wait(lock, ready);
@@ -75,6 +82,8 @@ DebugMailboxRead LatestDebugBatchMailbox::wait_until(const std::chrono::steady_c
 	{
 		(void)condition_.wait_until(lock, deadline, ready);
 	}
+
+	// 取出待寫批次與最新清空請求
 	DebugMailboxRead result = { std::move(pending_), requested_flush_, stopping_ };
 	pending_.reset();
 	return result;
@@ -119,6 +128,8 @@ void LatestDebugBatchMailbox::stop()
 std::string format_debug_csv_header(const std::vector<Core::DebugTelemetryChannelDescriptor>& schema)
 {
 	std::string result = "sequence,simulation_time_s";
+
+	// 依通道順序附加欄名
 	for (const auto& channel : schema)
 	{
 		result += ',';
@@ -134,6 +145,8 @@ std::string format_debug_csv_row(const Core::DebugTelemetrySample& sample)
 	result +=
 	    ',' + format_debug_telemetry_value(Core::DebugTelemetryValue(
 	              static_cast<double>(sample.simulation_time.count()) / static_cast<double>(kNanosecondsPerSecond)));
+
+	// 逐一附加通道欄位
 	for (const auto& value : sample.values)
 	{
 		append_csv_value(result, value);
@@ -148,6 +161,8 @@ Core::DebugSimulationTime debug_time_from_seconds(double simulation_time_s)
 	{
 		throw std::invalid_argument("Debug CSV simulation time must be finite and non-negative.");
 	}
+
+	// 奈秒值與整數上限
 	const long double nanoseconds = static_cast<long double>(simulation_time_s) * kNanosecondsPerSecond;
 	constexpr long double maximum = static_cast<long double>((std::numeric_limits<std::int64_t>::max)());
 	if (nanoseconds > maximum)
@@ -177,6 +192,8 @@ void DebugCsvWriter::publish_start(double simulation_time_s)
 {
 	std::lock_guard<std::mutex> lock(publication_mutex_);
 	++current_flight_id_;
+
+	// 固定 CSV 通道欄位數
 	const auto current_schema = hub_.schema();
 	if (schema_.empty())
 		schema_ = current_schema;
@@ -184,12 +201,16 @@ void DebugCsvWriter::publish_start(double simulation_time_s)
 	{
 		throw std::logic_error("Debug CSV schema changed between flights.");
 	}
+
+	// 無通道時僅輪替舊檔
 	report_hub_failure();
 	if (schema_.empty())
 	{
 		(void)prepare_file();
 		return;
 	}
+
+	// 輸出檔就緒後取樣
 	if (!ensure_initialized())
 		return;
 	sample_and_publish(simulation_time_s);
@@ -215,6 +236,8 @@ void DebugCsvWriter::release_flight(double simulation_time_s)
 	}
 	if (!worker_.joinable())
 		return;
+
+	// 等待背景執行緒處理緩衝區清空請求
 	const std::uint64_t request = mailbox_.request_flush();
 	mailbox_.wait_for_flush(request);
 }
@@ -231,11 +254,15 @@ bool DebugCsvWriter::ensure_initialized()
 {
 	if (worker_.joinable())
 		return true;
+
+	// 準備輸出檔與欄名
 	if (!prepare_file() || !open_file() || !write_header())
 	{
 		close_file();
 		return false;
 	}
+
+	// 啟動可處理批次的寫入執行緒
 	header_written_ = true;
 	failed_flight_id_ = 0;
 	mark_ready();
@@ -303,16 +330,23 @@ void DebugCsvWriter::worker_loop()
 {
 	while (true)
 	{
+		// 等候樣本批次或刷新期限
 		const auto deadline =
 		    dirty_ ? last_flush_time_ + kCsvFlushInterval : std::chrono::steady_clock::time_point::max();
 		const DebugMailboxRead incoming = mailbox_.wait_until(deadline);
+
+		// 寫入已取得的樣本批次
 		if (incoming.batch)
 			process_batch(*incoming.batch);
+
+		// 依期限、刷新請求或停止訊號刷新資料
 		flush_if_due(incoming.stopping || incoming.flush_request != 0);
 		if (incoming.flush_request != 0)
 		{
 			mailbox_.complete_flush(incoming.flush_request);
 		}
+
+		// 依停止訊號結束工作迴圈
 		if (incoming.stopping)
 			return;
 	}
@@ -320,10 +354,13 @@ void DebugCsvWriter::worker_loop()
 
 void DebugCsvWriter::process_batch(const DebugSampleBatch& batch)
 {
+	// 略過已停用寫入的飛行
 	if (file_ == nullptr && failed_flight_id_ == batch.flight_id)
 		return;
 	if (file_ == nullptr && !retry_file(batch))
 		return;
+
+	// 逐列寫入同一飛行的樣本
 	for (const Core::DebugTelemetrySample& sample : batch.samples)
 	{
 		write_sample(sample, batch.flight_id);
@@ -346,6 +383,7 @@ bool DebugCsvWriter::retry_file(const DebugSampleBatch& batch)
 
 void DebugCsvWriter::write_sample(const Core::DebugTelemetrySample& sample, std::uint64_t flight_id)
 {
+	// 確認樣本符合欄位數
 	if (sample.values.size() != schema_.size())
 	{
 		fail_current_flight(
@@ -355,6 +393,8 @@ void DebugCsvWriter::write_sample(const Core::DebugTelemetrySample& sample, std:
 		      flight_id });
 		return;
 	}
+
+	// 格式化樣本資料列
 	std::string row;
 	try
 	{
@@ -370,6 +410,8 @@ void DebugCsvWriter::write_sample(const Core::DebugTelemetrySample& sample, std:
 		      error.what() });
 		return;
 	}
+
+	// 寫入資料列並保存清空緩衝區所需的飛行資訊
 	if (fwrite(row.data(), 1, row.size(), file_) != row.size())
 	{
 		fail_current_flight(
@@ -386,11 +428,14 @@ void DebugCsvWriter::write_sample(const Core::DebugTelemetrySample& sample, std:
 
 void DebugCsvWriter::flush_if_due(bool force)
 {
+	// 確認有待寫資料且已到期
 	if (!dirty_ || file_ == nullptr)
 		return;
 	const auto now = std::chrono::steady_clock::now();
 	if (!force && now < last_flush_time_ + kCsvFlushInterval)
 		return;
+
+	// 將待寫資料送出並更新清空時間
 	if (fflush(file_) != 0)
 	{
 		fail_current_flight({ Operation::Flush,
@@ -406,18 +451,24 @@ void DebugCsvWriter::flush_if_due(bool force)
 
 void DebugCsvWriter::fail_current_flight(const Failure& failure)
 {
+	// 停用此飛行的輸出
 	failed_flight_id_ = failure.flight_id;
 	dirty_ = false;
 	close_file();
+
+	// 記錄停用原因
 	report_error(failure);
 }
 
 void DebugCsvWriter::report_error(const Failure& failure)
 {
+	// 更新可由其他執行緒查詢的失敗狀態
 	{
 		std::lock_guard<std::mutex> lock(status_mutex_);
 		status_ = { false, failure.error_code, failure.operation, failure.lifecycle_operation };
 	}
+
+	// 寫入操作與檔案路徑的診斷資訊
 	char message[kErrorMessageCapacity];
 	const char* detail = failure.detail == nullptr ? "" : failure.detail;
 	snprintf(message,
@@ -438,11 +489,14 @@ void DebugCsvWriter::mark_ready()
 
 void DebugCsvWriter::report_hub_failure()
 {
+	// 略過已記錄的遙測發佈錯誤
 	const DebugTelemetryHubStatus status = hub_.status();
 	if (!status.publication_failed || status.failure_sequence == last_hub_failure_sequence_)
 	{
 		return;
 	}
+
+	// 記錄錯誤通道及模擬時間
 	last_hub_failure_sequence_ = status.failure_sequence;
 	char message[kErrorMessageCapacity];
 	snprintf(message,

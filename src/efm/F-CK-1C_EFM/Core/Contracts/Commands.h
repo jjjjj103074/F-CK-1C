@@ -82,10 +82,8 @@ enum class CommandId
 
 struct Command
 {
-	// Command payloads are normalized DCS command authority. Primary controls
-	// use the Core convention: pull, right roll, and left yaw are positive. Raw
-	// DCS signs are adapted before this contract is published.
 	CommandId id = CommandId::NoOp;
+	// 正規化指令值，主要操縱以拉桿、右滾及左偏航為正
 	double value_normalized = 0.0;
 };
 }

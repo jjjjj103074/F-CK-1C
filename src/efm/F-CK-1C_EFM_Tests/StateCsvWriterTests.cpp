@@ -20,6 +20,7 @@ constexpr std::size_t kExpectedColumnCount = 84;
 constexpr std::chrono::seconds kWriterTimeout(3);
 constexpr std::chrono::milliseconds kPollInterval(10);
 
+/// @brief 依指定分隔字元拆解測試文字，回傳欄位陣列。
 std::vector<std::string> split(const std::string& text, char separator)
 {
 	std::vector<std::string> parts;
@@ -32,6 +33,7 @@ std::vector<std::string> split(const std::string& text, char separator)
 	return parts;
 }
 
+/// @brief 回傳測試要求的狀態 CSV 欄位名稱及順序。
 std::vector<std::string> expected_header()
 {
 	return split(
@@ -49,6 +51,7 @@ std::vector<std::string> expected_header()
 	    ',');
 }
 
+/// @brief 填入可辨識的飛行及力矩資料，供核對 CSV 欄位位置。
 void assign_flight_and_force(Core::FrameOutput& output)
 {
 	output.flight = { 1, 2, 3, 4, 5, 6, 7, 8, 91, 92, 93, 94, 95, 96, 97, 98 };
@@ -57,6 +60,7 @@ void assign_flight_and_force(Core::FrameOutput& output)
 	output.force_moment.center_of_mass_body_m = { 15, 16, 17 };
 }
 
+/// @brief 填入可辨識的引擎與操縱值，供核對 CSV 欄位位置。
 void assign_engines_and_controls(Core::FrameOutput& output)
 {
 	output.engines[0] = { true, 18, 19, 20, 21, 22, false, 23 };
@@ -64,6 +68,7 @@ void assign_engines_and_controls(Core::FrameOutput& output)
 	output.controls = { 30, 31, 32, 33, 34, 35, 36, 37, 38 };
 }
 
+/// @brief 填入可辨識的起落架、懸吊及燃油值。
 void assign_gear_suspension_and_fuel(Core::FrameOutput& output)
 {
 	output.landing_gear = { 39, 40, 41, 42, { 43, 44, 45 } };
@@ -75,6 +80,7 @@ void assign_gear_suspension_and_fuel(Core::FrameOutput& output)
 	output.fuel = { 61, 62, 63, 64 };
 }
 
+/// @brief 建立各欄位具有可辨識數值的飛行輸出。
 Core::FrameOutput numbered_output()
 {
 	Core::FrameOutput output;
@@ -87,6 +93,7 @@ Core::FrameOutput numbered_output()
 	return output;
 }
 
+/// @brief 回傳以可辨識數值組成的預期狀態 CSV 列。
 std::vector<std::string> expected_numbered_row()
 {
 	return split("7,0.125,1,2,3,4,5,6,7,8,91,92,93,94,95,96,97,98,9,10,11,12,13,14,15,16,17,"
@@ -97,11 +104,13 @@ std::vector<std::string> expected_numbered_row()
 	             ',');
 }
 
+/// @brief 回傳文字中換行字元的數量。
 std::size_t line_count(const std::string& text)
 {
 	return static_cast<std::size_t>(std::count(text.begin(), text.end(), '\n'));
 }
 
+/// @brief 等待指定檔案達到要求行數，超時則回傳失敗。
 bool wait_for_lines(const std::filesystem::path& path, std::size_t expected)
 {
 	const auto deadline = std::chrono::steady_clock::now() + kWriterTimeout;
@@ -116,8 +125,10 @@ bool wait_for_lines(const std::filesystem::path& path, std::size_t expected)
 	return false;
 }
 
+/// @brief 核對狀態 CSV 標題、完整列的欄位內容與欄數。
 void test_schema_and_complete_row(Tests::Context& context)
 {
+	// 核對欄位名稱與順序
 	std::string header = DcsBridge::Internal::state_csv_header();
 	if (!header.empty() && header.back() == '\n')
 	{
@@ -126,6 +137,8 @@ void test_schema_and_complete_row(Tests::Context& context)
 	const std::vector<std::string> header_cells = split(header, ',');
 	TEST_EXPECT(context, header_cells == expected_header());
 	TEST_EXPECT(context, header_cells.size() == kExpectedColumnCount);
+
+	// 核對資料列欄位是否對齊標題
 	const DcsBridge::Internal::TelemetryRecord record = { 1, 1, 7, numbered_output() };
 	const auto row = DcsBridge::Internal::format_state_csv_row(record);
 	TEST_EXPECT(context, row.valid);
@@ -140,6 +153,7 @@ void test_schema_and_complete_row(Tests::Context& context)
 	TEST_EXPECT(context, cells.size() == header_cells.size());
 }
 
+/// @brief 核對不可用欄位的占位符，並確認時間欄位能轉回原數值。
 void test_unavailable_fields_and_round_trip(Tests::Context& context)
 {
 	Core::FrameOutput output;
@@ -157,7 +171,11 @@ void test_unavailable_fields_and_round_trip(Tests::Context& context)
 	{
 		return;
 	}
+
+	// 確認時間欄位保留數值精度
 	TEST_EXPECT(context, std::strtod(cells[1].c_str(), nullptr) == output.simulation_time_s);
+
+	// 核對缺值占位及仍可輸出的狀態
 	for (std::size_t index = 2; index <= 17; ++index)
 	{
 		TEST_EXPECT(context, cells[index] == "-");
@@ -172,6 +190,7 @@ void test_unavailable_fields_and_round_trip(Tests::Context& context)
 	TEST_EXPECT(context, cells[79] == "0");
 }
 
+/// @brief 確認信箱只保留最新發布項目及其序號，並核對下一飛行的發布版本。
 void test_latest_only_mailbox(Tests::Context& context)
 {
 	struct MailboxFixture
@@ -184,6 +203,8 @@ void test_latest_only_mailbox(Tests::Context& context)
 	auto& mailbox = fixture->mailbox;
 	const auto& first = fixture->first;
 	auto& second = fixture->second;
+
+	// 確認較新的發布覆蓋信箱內容
 	second.simulation_time_s = 2.0;
 	mailbox.publish(1, 1, first);
 	mailbox.publish(1, 2, second);
@@ -197,6 +218,8 @@ void test_latest_only_mailbox(Tests::Context& context)
 	{
 		return;
 	}
+
+	// 核對資料列保留最新發布的序號
 	const auto row = DcsBridge::Internal::format_state_csv_row(*latest);
 	TEST_EXPECT(context, row.valid && row.size > 0 && row.size <= row.data.size());
 	if (!row.valid || row.size == 0 || row.size > row.data.size())
@@ -211,6 +234,8 @@ void test_latest_only_mailbox(Tests::Context& context)
 	}
 	TEST_EXPECT(context, cells[0] == "2");
 	TEST_EXPECT(context, !mailbox.take_latest().has_value());
+
+	// 確認新飛行重設資料序號並延續發布版本
 	mailbox.publish(2, 0, first);
 	const auto next_flight = mailbox.take_latest();
 	TEST_EXPECT(context, next_flight && next_flight->publish_version == 3);
@@ -218,15 +243,17 @@ void test_latest_only_mailbox(Tests::Context& context)
 	TEST_EXPECT(context, next_flight && next_flight->sequence == 0);
 }
 
+/// @brief 核對輪替的前次紀錄與新檔內容，並檢查各列序號。
 void test_file_lifecycle_and_sequences(Tests::Context& context)
 {
 	TestFiles::TemporaryDirectory root("csv");
 	TEST_EXPECT(context, root.valid());
+
 	const auto log_directory = root.path() / "log";
 	std::filesystem::create_directories(log_directory);
 	const auto active = log_directory / "fck1c_state.csv";
 	const auto old = log_directory / "fck1c_state.csv.old";
-	TestFiles::write_text(active, "previous active\n");
+	TestFiles::write_text(active, "previous active\n"); // 建立待輪替的狀態檔
 	TestFiles::write_text(old, "obsolete old\n");
 	DcsBridge::Internal::EventLog event_log(root.path().string().c_str());
 	{
@@ -234,6 +261,8 @@ void test_file_lifecycle_and_sequences(Tests::Context& context)
 		TEST_EXPECT(context, writer.is_ready());
 		TEST_EXPECT(context, TestFiles::read_text_while_open(old) == "previous active\n");
 		TEST_EXPECT(context, TestFiles::read_text_while_open(active) == DcsBridge::Internal::state_csv_header());
+
+		// 等候每筆資料寫入再發布下一筆
 		Core::FrameOutput output;
 		writer.publish_start(output);
 		TEST_EXPECT(context, wait_for_lines(active, 2));
@@ -247,6 +276,8 @@ void test_file_lifecycle_and_sequences(Tests::Context& context)
 		writer.publish_start(output);
 		TEST_EXPECT(context, wait_for_lines(active, 5));
 	}
+
+	// 核對序號遞增並在下次飛行歸零
 	const std::vector<std::string> lines = split(TestFiles::read_text_while_open(active), '\n');
 	TEST_EXPECT(context, lines.size() == 5);
 	if (lines.size() != 5)
@@ -267,26 +298,35 @@ void test_file_lifecycle_and_sequences(Tests::Context& context)
 	TEST_EXPECT(context, TestFiles::read_text_while_open(old) == "previous active\n");
 }
 
+/// @brief 確認輪替失敗會記錄錯誤，排除障礙後下一次開始飛行可重新寫入。
 void test_failure_report_and_next_start_retry(Tests::Context& context)
 {
 	TestFiles::TemporaryDirectory root("csv");
 	const auto log_directory = root.path() / "log";
 	std::filesystem::create_directories(log_directory);
+
+	// 以目錄占用舊檔路徑觸發輪替錯誤
 	const auto blocking_old = log_directory / "fck1c_state.csv.old";
 	std::filesystem::create_directory(blocking_old);
 	DcsBridge::Internal::EventLog event_log(root.path().string().c_str());
 	DcsBridge::Internal::StateCsvWriter writer(root.path().string().c_str(), event_log);
 	TEST_EXPECT(context, !writer.is_ready());
 	TEST_EXPECT(context, writer.last_error_code() != 0);
+
+	// 核對事件紀錄包含失敗操作與系統錯誤
 	const auto event_path = log_directory / "fck1c_efm.log";
 	const std::string error = TestFiles::read_text_while_open(event_path);
 	TEST_EXPECT(context, error.find("[ERROR] csv operation=remove_old path=") != std::string::npos);
 	TEST_EXPECT(context, error.find(" os_error=") != std::string::npos);
+
+	// 確認障礙仍在時重新啟動會再次回報失敗
 	Core::FrameOutput output;
 	writer.publish_start(output);
 	TEST_EXPECT(context, wait_for_lines(event_path, line_count(error) + 1));
 	TEST_EXPECT(context, !writer.is_ready());
 	TEST_EXPECT(context, writer.last_error_code() != 0);
+
+	// 排除障礙後驗證重新啟動可恢復寫入
 	std::filesystem::remove(blocking_old);
 	writer.publish_start(output);
 	const auto active = log_directory / "fck1c_state.csv";

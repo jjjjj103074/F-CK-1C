@@ -21,6 +21,7 @@ jobs:
         with:
           fetch-depth: 0
 
+      # 發行版本取自模組設定
       - name: Read module version
         id: version
         shell: pwsh
@@ -33,6 +34,7 @@ jobs:
           }
           "value=$version" >> $env:GITHUB_OUTPUT
 
+      # 建立草稿前驗證標籤與版本尚未使用
       - name: Check release tag
         shell: pwsh
         env:
@@ -61,6 +63,7 @@ jobs:
           RELEASE_VERSION: ${{ steps.version.outputs.value }}
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\prepare_release_notes.ps1 -Version $env:RELEASE_VERSION -OutputPath dist\release-notes.md
 
+      # 將壓縮檔與 SHA-256 檔附至指定提交的發行草稿
       - name: Create draft release
         shell: pwsh
         env:

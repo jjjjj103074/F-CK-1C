@@ -19,7 +19,9 @@ struct GroundInteractionConfig
 	bool enable_fallback_ground_forces = false;
 };
 
+/// @brief 驗證接觸位置、輪位剛度、阻尼與接觸範圍，配置無效時拋出 std::invalid_argument。
 void validate_ground_interaction_config(const GroundInteractionConfig& config);
+/// @brief 回傳此模擬模型的 F-CK-1C 固定設定。
 const GroundInteractionConfig& fck1c_ground_interaction_config();
 }
 }

@@ -1,16 +1,17 @@
 #!/bin/sh
-# Rebuild the runtime DLL only for staged EFM build inputs.
+# 檢查暫存區的 C++ 格式並依 EFM 建置輸入重建執行用 DLL
 set -e
 
-# Read staged C++ files without modifying the worktree or Git index.
-# Keep this before the existing DLL build and its automatic DLL staging.
+# 檢查暫存的 C++ 格式
 node tools/cpp-format.mjs --check --staged
 
+# 將傳入的 Git 操作限制在 EFM 原始碼目錄
 git_runtime_inputs()
 {
     git "$@" -- src/efm/F-CK-1C_EFM
 }
 
+# 將傳入的 Git 操作限制在列出的建置輸入
 git_explicit_inputs()
 {
     git "$@" -- \
@@ -27,6 +28,7 @@ git_explicit_inputs()
         tools/generate_system_catalog.ps1
 }
 
+# 從標準輸入篩選 C++ 原始碼和標頭路徑
 filter_runtime_build_inputs()
 {
     while IFS= read -r path; do
@@ -40,6 +42,7 @@ filter_runtime_build_inputs()
     done
 }
 
+# 移除標準輸入中的空行
 filter_nonempty_lines()
 {
     while IFS= read -r path; do
@@ -49,6 +52,7 @@ filter_nonempty_lines()
     done
 }
 
+# 取得暫存的 EFM 建置輸入與 DLL
 STAGED_RUNTIME_PATHS=$(git_runtime_inputs \
     diff --cached --no-renames --name-only --diff-filter=ACMRD)
 STAGED_RUNTIME_INPUTS=$(printf '%s\n' "$STAGED_RUNTIME_PATHS" |
@@ -66,6 +70,7 @@ if [ -z "$STAGED_RUNTIME_INPUTS" ] &&
     exit 0
 fi
 
+# 收集工作區中未暫存的 EFM 建置輸入
 UNSTAGED_TRACKED_RUNTIME_PATHS=$(git_runtime_inputs \
     diff --no-renames --name-only --diff-filter=ACMRD)
 UNSTAGED_TRACKED_RUNTIME=$(printf '%s\n' \
@@ -103,6 +108,7 @@ if [ -n "$DIRTY_BUILD_INPUTS" ]; then
     exit 1
 fi
 
+# 以暫存的建置輸入重建並暫存 DLL
 echo "[F-CK-1C] Building EFM DLL from staged inputs (Release|x64)..."
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/build_dll.ps1
 

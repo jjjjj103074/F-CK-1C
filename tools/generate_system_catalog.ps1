@@ -1,3 +1,4 @@
+# 掃描系統目錄並將可註冊的系統寫入 C++ 目錄檔
 param(
     [Parameter(Mandatory = $true)]
     [string]$SystemsRoot,
@@ -9,6 +10,7 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
+# 回傳指定根目錄下具備 Entry.cpp 的有效系統名稱，依序數排序
 function Get-SystemEntryNames {
     param([string]$Root)
 
@@ -17,6 +19,8 @@ function Get-SystemEntryNames {
     }
 
     $names = [System.Collections.Generic.List[string]]::new()
+
+    # 收集具有實作入口的系統名稱
     foreach ($directory in Get-ChildItem -LiteralPath $Root -Directory) {
         $entry = Join-Path $directory.FullName "Entry.cpp"
         if (-not (Test-Path -LiteralPath $entry -PathType Leaf)) {
@@ -28,11 +32,13 @@ function Get-SystemEntryNames {
         $names.Add($directory.Name)
     }
 
+    # 固定生成的系統順序
     $result = $names.ToArray()
     [Array]::Sort($result, [StringComparer]::Ordinal)
     return $result
 }
 
+# 依系統名稱建立 C++ 前置宣告與回傳註冊項目的目錄函式
 function New-CatalogContent {
     param([string[]]$EntryNames)
 
@@ -62,6 +68,7 @@ function New-CatalogContent {
     return ($lines -join "`r`n") + "`r`n"
 }
 
+# 僅在指定檔案的內容不同時以 UTF-8 寫入
 function Write-IfChanged {
     param(
         [string]$Path,

@@ -8,6 +8,7 @@ namespace
 {
 constexpr double kTolerance = 1e-9;
 
+/// @brief 驗證左右發動機開關同步啟用，越界油門分別限制至最小與最大值。
 void test_engine_switches_and_throttle(Tests::Context& context)
 {
 	Systems::EngineSystemState engines;
@@ -15,17 +16,20 @@ void test_engine_switches_and_throttle(Tests::Context& context)
 	TEST_EXPECT(context, engines.left.switch_on);
 	TEST_EXPECT(context, engines.right.switch_on);
 
+	// 分別送入低於下限與高於上限的油門
 	Systems::apply_engine_throttle_commands(engines, -1.0, 2.0);
 	TEST_EXPECT_NEAR(context, engines.left.throttle_input_normalized, 0.0, kTolerance);
 	TEST_EXPECT_NEAR(context, engines.right.throttle_input_normalized, 1.0, kTolerance);
 }
 
+/// @brief 驗證非零時間常數的漸近變化及零時間常數的直接跳轉。
 void test_engine_first_order(Tests::Context& context)
 {
 	TEST_EXPECT_NEAR(context, Systems::engine_first_order(0.0, { 1.0, 1.0, 1.0 }), 0.5, kTolerance);
 	TEST_EXPECT_NEAR(context, Systems::engine_first_order(0.0, { 1.0, 0.0, 1.0 }), 1.0, kTolerance);
 }
 
+/// @brief 驗證啟用發動機且油門進入加力區間時的加力點火與比例變化。
 void test_afterburner_ignition(Tests::Context& context)
 {
 	Systems::EngineSystemState engines;
@@ -38,15 +42,20 @@ void test_afterburner_ignition(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, engines.left.afterburner_ratio_0_1, 1.0 / 3.0, kTolerance);
 }
 
+/// @brief 直接檢查乾推力、加力與燃油流量指令的回傳值。
 void test_digital_control_commands_are_separate_from_plant(Tests::Context& context)
 {
 	const auto& config = Core::Systems::fck1c_engine_config();
 	const auto dry = Systems::command_dry_engine(0.5, 0.0, config);
 	TEST_EXPECT(context, dry.throttle_output_target_normalized > 0.0);
 	TEST_EXPECT_NEAR(context, dry.spool_time_constant_s, config.spool_up_tau_s, kTolerance);
+
+	// 檢查加力點火及目標比例
 	const auto afterburner = Systems::command_afterburner({ 1.0, 1.0, 0.0, true }, false, config.afterburner);
 	TEST_EXPECT(context, afterburner.lit);
 	TEST_EXPECT(context, afterburner.ratio_target_0_1 > 0.0);
+
+	// 核對指定輸入的燃油流率
 	const auto fuel = Systems::command_fuel_flow({ 0.5, 0.5, 0.0, 0.0 }, config);
 	TEST_EXPECT_NEAR(context, fuel.flow_rate_kg_s, config.fuel_consumption_rate_kg_s * (2.0 / 3.0), kTolerance);
 }

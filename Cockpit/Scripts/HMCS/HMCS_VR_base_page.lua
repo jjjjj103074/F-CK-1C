@@ -6,6 +6,7 @@ local tfov_radius = 105
 local points_count = 32
 local step = math.rad(360.0 / points_count)
 
+-- 建立投影玻璃的裁切基底
 local glass = CreateElement("ceMeshPoly")
 glass.name = "hmcs_vr_glass"
 glass.primitivetype = "triangles"
@@ -36,6 +37,7 @@ glass.change_opacity = false
 glass.isvisible = show_masks
 Add(glass)
 
+-- 生成圓形視野遮罩的外框頂點
 local verts = {
     { 0.0, 0.0 },
 }
@@ -43,6 +45,7 @@ for i = 1, points_count do
     verts[#verts + 1] = { tfov_radius * math.cos(i * step), tfov_radius * math.sin(i * step) }
 end
 
+-- 以圓心和相鄰頂點組成扇形三角網格
 local inds = {}
 local index = 1
 for i = 1, points_count - 1 do
@@ -55,6 +58,7 @@ inds[index] = 0
 inds[index + 1] = points_count
 inds[index + 2] = 1
 
+-- 將圓形遮罩註冊為 VR 投影的裁切範圍
 local total_field_of_view = CreateElement("ceMeshPoly")
 total_field_of_view.name = "hmcs_vr_tfov"
 total_field_of_view.primitivetype = "triangles"

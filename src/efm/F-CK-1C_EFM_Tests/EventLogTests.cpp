@@ -23,6 +23,7 @@ constexpr float kUnknownCommandValue = 0.5F;
 constexpr int kWritesPerThread = 40;
 constexpr int kWriterThreadCount = 2;
 
+/// @brief 計算非空字串在文字中互不重疊的出現次數。
 size_t count_occurrences(const std::string& text, const std::string& value)
 {
 	size_t count = 0;
@@ -35,12 +36,14 @@ size_t count_occurrences(const std::string& text, const std::string& value)
 	return count;
 }
 
+/// @brief 以二進位模式讀取指定檔案的完整內容。
 std::string read_text(const std::filesystem::path& path)
 {
 	std::ifstream input(path, std::ios::binary);
 	return std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
 }
 
+/// @brief 檢查文字中指定起點與長度的字元是否全為數字。
 bool all_digits(const std::string& text, size_t start, size_t count)
 {
 	for (size_t index = start; index < start + count; ++index)
@@ -53,6 +56,7 @@ bool all_digits(const std::string& text, size_t start, size_t count)
 	return true;
 }
 
+/// @brief 檢查日誌開頭是否符合含毫秒的日期時間格式。
 bool has_wall_clock_prefix(const std::string& text)
 {
 	constexpr size_t kWallClockLength = 25;
@@ -66,6 +70,7 @@ bool has_wall_clock_prefix(const std::string& text)
 	       all_digits(text, 21, 3);
 }
 
+/// @brief 在測試目錄準備現用及封存日誌供輪替測試。
 void prepare_rotation_files(const TestFiles::TemporaryDirectory& root)
 {
 	const std::filesystem::path log_directory = root.path() / "log";
@@ -75,6 +80,7 @@ void prepare_rotation_files(const TestFiles::TemporaryDirectory& root)
 	TestFiles::write_text(log_directory / "fck1c_efm.log.old", "obsolete old\n");
 }
 
+/// @brief 驗證日誌輪替、時間與等級格式及寫入期間的外部讀取。
 void test_rotation_format_and_external_read(Tests::Context& context)
 {
 	TestFiles::TemporaryDirectory root;
@@ -85,6 +91,8 @@ void test_rotation_format_and_external_read(Tests::Context& context)
 	{
 		DcsBridge::Internal::EventLog log(root.path().string().c_str());
 		TEST_EXPECT(context, log.is_open());
+
+		// 確認原現用日誌已封存
 		TEST_EXPECT(context, read_text(old) == "previous active\n");
 		TEST_EXPECT(context, log.write({ DcsBridge::Internal::EventLevel::Info, 12.5, "first event" }));
 		TEST_EXPECT(context, log.write({ DcsBridge::Internal::EventLevel::Error, std::nullopt, "second event" }));
@@ -96,6 +104,7 @@ void test_rotation_format_and_external_read(Tests::Context& context)
 	TEST_EXPECT(context, std::filesystem::is_regular_file(active));
 }
 
+/// @brief 重複寫入指定訊息並累計成功次數。
 void write_concurrent_events(DcsBridge::Internal::EventLog& log, const char* message, std::atomic<int>& successes)
 {
 	for (int index = 0; index < kWritesPerThread; ++index)
@@ -107,6 +116,7 @@ void write_concurrent_events(DcsBridge::Internal::EventLog& log, const char* mes
 	}
 }
 
+/// @brief 核對每行都有測試寫入者的訊息及完整行數。
 void verify_complete_concurrent_lines(Tests::Context& context, const std::string& content)
 {
 	std::istringstream lines(content);
@@ -122,20 +132,26 @@ void verify_complete_concurrent_lines(Tests::Context& context, const std::string
 	TEST_EXPECT(context, line_count == kWritesPerThread * kWriterThreadCount);
 }
 
+/// @brief 驗證多執行緒共用日誌時的寫入成功數與可讀內容。
 void test_concurrent_writes_are_complete(Tests::Context& context)
 {
 	TestFiles::TemporaryDirectory root;
 	DcsBridge::Internal::EventLog log(root.path().string().c_str());
 	std::atomic<int> successes = 0;
+
+	// 由兩個執行緒寫入同一份日誌
 	std::thread first(write_concurrent_events, std::ref(log), "worker=a", std::ref(successes));
 	std::thread second(write_concurrent_events, std::ref(log), "worker=b", std::ref(successes));
 	first.join();
 	second.join();
 	TEST_EXPECT(context, successes == kWritesPerThread * kWriterThreadCount);
 	const std::filesystem::path active = root.path() / "log" / "fck1c_efm.log";
+
+	// 核對寫入後的完整行數
 	verify_complete_concurrent_lines(context, TestFiles::read_text_while_open(active));
 }
 
+/// @brief 驗證無法建立或解析日誌路徑時會回傳錯誤。
 void test_open_failure_is_exposed(Tests::Context& context)
 {
 	TestFiles::TemporaryDirectory root;
@@ -144,11 +160,14 @@ void test_open_failure_is_exposed(Tests::Context& context)
 	TEST_EXPECT(context, !log.is_open());
 	TEST_EXPECT(context, log.last_error_code() != 0);
 	TEST_EXPECT(context, !log.write({ DcsBridge::Internal::EventLevel::Error, std::nullopt, "cannot be written" }));
+
+	// 確認空根路徑的開啟錯誤
 	DcsBridge::Internal::EventLog unresolved_path_log("");
 	TEST_EXPECT(context, !unresolved_path_log.is_open());
 	TEST_EXPECT(context, unresolved_path_log.last_error_code() != 0);
 }
 
+/// @brief 驗證過長檔名會回報路徑解析錯誤、錯誤碼及實際路徑。
 void test_rotation_rejects_overlong_file_names(Tests::Context& context)
 {
 	TestFiles::TemporaryDirectory root;
@@ -161,6 +180,7 @@ void test_rotation_rejects_overlong_file_names(Tests::Context& context)
 	TEST_EXPECT(context, std::filesystem::path(location.active_path) == root.path() / "log" / file_name);
 }
 
+/// @brief 驗證 DCS 回呼錯誤訊息包含相應的索引或收到的無效值。
 void test_error_messages_include_required_parameters(Tests::Context& context)
 {
 	char message[256] = {};
@@ -173,18 +193,25 @@ void test_error_messages_include_required_parameters(Tests::Context& context)
 	TEST_EXPECT(context, std::string(message).find("index=7 info_null=true") != std::string::npos);
 }
 
+/// @brief 驗證日誌保留回呼錯誤內容與可用的模擬時間。
 void test_reporter_writes_required_error_context(Tests::Context& context)
 {
 	TestFiles::TemporaryDirectory root;
 	DcsBridge::Internal::EventLog log(root.path().string().c_str());
 	DcsBridge::Internal::OutputStore output_store;
 	DcsBridge::Internal::EfmEventReporter reporter(log, output_store);
+
+	// 記錄啟動前無可用輸出的錯誤
 	reporter.log_unavailable_output({ "ed_fm_get_param", "index", 42 });
 	Core::FrameOutput output;
+
+	// 發布模擬時間供回呼錯誤使用
 	output.simulation_time_s = 8.25;
 	output_store.publish(output);
 	reporter.log_invalid_frame_dt(-0.25);
 	reporter.log_suspension_feedback_error(7, true);
+
+	// 記錄釋放後無可用輸出的錯誤
 	output_store.mark_released();
 	reporter.log_unavailable_output({ "ed_fm_get_shake_amplitude" });
 	const std::filesystem::path active = root.path() / "log" / "fck1c_efm.log";
@@ -202,6 +229,7 @@ void test_reporter_writes_required_error_context(Tests::Context& context)
 	                std::string::npos);
 }
 
+/// @brief 驗證指令、參數映射、缺少資料及座艙參數恢復事件的日誌。
 void test_reporter_writes_boundary_and_recovery_events(Tests::Context& context)
 {
 	TestFiles::TemporaryDirectory root;
@@ -211,6 +239,8 @@ void test_reporter_writes_boundary_and_recovery_events(Tests::Context& context)
 	reporter.log_unknown_command(kUnknownCommandId, kUnknownCommandValue);
 	reporter.log_missing_param(kMissingParamId);
 	reporter.log_missing_param_data(kMissingParamId, "atmosphere");
+
+	// 建立座艙參數錯誤與恢復事件
 	DcsBridge::Internal::CockpitParameterEvents events;
 	events.items[0] = { DcsBridge::Internal::CockpitParameterEventType::Error, "TEST_PARAM", "missing_handle" };
 	events.items[1] = { DcsBridge::Internal::CockpitParameterEventType::Recovery, "TEST_PARAM" };
@@ -234,6 +264,7 @@ void test_reporter_writes_boundary_and_recovery_events(Tests::Context& context)
 	TEST_EXPECT(context, content.find("][INFO] cockpit parameter=TEST_PARAM recovered") != std::string::npos);
 }
 
+/// @brief 驗證重複啟動警告包含模擬時間、啟動模式及處理方式。
 void test_reporter_writes_repeated_start_warning(Tests::Context& context)
 {
 	TestFiles::TemporaryDirectory root;
@@ -251,6 +282,7 @@ void test_reporter_writes_repeated_start_warning(Tests::Context& context)
 	                         "mode=hot_air action=replace_without_implicit_release\n") != std::string::npos);
 }
 
+/// @brief 驗證重複警告會合併計數、在飛行釋放時彙總並重設。
 void test_counted_warnings_summarize_and_reset(Tests::Context& context)
 {
 	constexpr int kObservedUnknownCommand = 2659;
@@ -259,6 +291,8 @@ void test_counted_warnings_summarize_and_reset(Tests::Context& context)
 	DcsBridge::Internal::OutputStore output_store;
 	DcsBridge::Internal::EfmEventReporter reporter(log, output_store);
 	Core::FrameOutput output;
+
+	// 累計第一段飛行的重複警告
 	output.simulation_time_s = 4.0;
 	output_store.publish(output);
 	reporter.log_unknown_command(kObservedUnknownCommand, 0.25F);
@@ -266,12 +300,16 @@ void test_counted_warnings_summarize_and_reset(Tests::Context& context)
 	reporter.log_missing_param(kObservedUnknownCommand);
 	reporter.log_missing_param(kObservedUnknownCommand);
 	reporter.log_release(4.0);
+
+	// 驗證下一段飛行重新累計
 	output.simulation_time_s = 8.0;
 	output_store.publish(output);
 	reporter.log_unknown_command(kObservedUnknownCommand, 0.75F);
 	reporter.log_missing_param(kObservedUnknownCommand);
 	reporter.log_release(8.0);
 	const std::string content = TestFiles::read_text_while_open(root.path() / "log" / "fck1c_efm.log");
+
+	// 核對首次警告與釋放彙總
 	const std::string command_event = "callback=ed_fm_set_command command=2659 unknown";
 	TEST_EXPECT(context, count_occurrences(content, command_event) == 2);
 	TEST_EXPECT(context, content.find("command=2659 unknown value=0.5") == std::string::npos);

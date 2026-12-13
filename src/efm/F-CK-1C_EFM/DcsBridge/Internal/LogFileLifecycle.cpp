@@ -11,6 +11,7 @@ namespace
 constexpr const char* kLogDirectoryName = "log";
 constexpr size_t kFileNameCapacity = 256;
 
+/// @brief 保留已解析的日誌位置，回傳標有失敗操作與錯誤碼的結果。
 DcsBridge::Internal::LogFilePreparation failure(const DcsBridge::Internal::LogFilePreparation& location,
                                                 DcsBridge::Internal::LogFileOperation operation,
                                                 int error_code)
@@ -51,11 +52,15 @@ LogFilePreparation prepare_rotating_log_file(const char* module_root, const char
 	{
 		return failure(result, LogFileOperation::ResolvePath, EINVAL);
 	}
+
+	// 建立模組的日誌目錄
 	const std::string log_directory = Common::build_path({ module_root, kLogDirectoryName });
 	if (_mkdir(log_directory.c_str()) != 0 && errno != EEXIST)
 	{
 		return failure(result, LogFileOperation::CreateDirectory, errno);
 	}
+
+	// 組合活動檔與備份檔的路徑
 	result.active_path = Common::build_path({ log_directory.c_str(), active_file_name });
 	const std::string old_file_name = std::string(active_file_name) + ".old";
 	if (old_file_name.size() >= kFileNameCapacity)
@@ -63,6 +68,8 @@ LogFilePreparation prepare_rotating_log_file(const char* module_root, const char
 		return failure(result, LogFileOperation::ResolvePath, ENAMETOOLONG);
 	}
 	const std::string old_path = Common::build_path({ log_directory.c_str(), old_file_name.c_str() });
+
+	// 移除舊備份並將活動檔輪替為備份
 	if (remove(old_path.c_str()) != 0 && errno != ENOENT)
 	{
 		return failure(result, LogFileOperation::RemoveOld, errno);

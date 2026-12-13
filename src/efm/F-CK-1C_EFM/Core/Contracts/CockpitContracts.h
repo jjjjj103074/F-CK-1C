@@ -158,6 +158,7 @@ enum class HmcsDisplayMode
 	VirtualReality = 1
 };
 
+/// @brief 個別觀測的可用狀態、失效原因及更新序號。
 struct ObservationStatus
 {
 	bool available = false;
@@ -212,6 +213,7 @@ struct WeaponStationObservation
 	int scanned_station_count = 0;
 };
 
+/// @brief 駕駛艙提供給飛行核心的觀測集合。
 struct CockpitObservation
 {
 	MagneticHeadingObservation magnetic_heading;
@@ -221,12 +223,14 @@ struct CockpitObservation
 	PressureAltitudeObservation pressure_altitude;
 };
 
+/// @brief 輸出快照的可用狀態與版本序號。
 struct SnapshotStatus
 {
 	bool available = false;
 	std::uint64_t revision = 0;
 };
 
+/// @brief 提供顯示端讀取的數位飛控狀態快照。
 struct DigitalFlightControlComputerSnapshot
 {
 	SnapshotStatus status;
@@ -302,6 +306,7 @@ struct DigitalFlightControlComputerSnapshot
 	bool lateral_constrained = false;
 };
 
+/// @brief 提供顯示端讀取的自動飛行控制模式與參考量快照。
 struct AutomaticFlightControlSnapshot
 {
 	SnapshotStatus status;
@@ -406,6 +411,7 @@ struct HmcsDisplaySnapshot
 	double magnetic_heading_rad = 0.0;
 };
 
+/// @brief 供駕駛艙接入層發布的系統狀態集合。
 struct CockpitSnapshot
 {
 	SnapshotStatus status;

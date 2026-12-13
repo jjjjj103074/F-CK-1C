@@ -10,9 +10,11 @@ layout = {
     },
 }
 
+-- 載入裝置識別碼與指示器材質
 dofile(LockOn_Options.script_path .. "devices.lua")
 dofile(LockOn_Options.script_path .. "materials.lua")
 
+-- 解析座艙裝置的固定註冊編號
 creators = {}
 local cms_device_id = devices and devices.CMS
 local weapon_system_device_id = devices and devices.WEAPON_SYSTEM
@@ -28,6 +30,7 @@ if aam_audio_device_id == nil then aam_audio_device_id = 6 end
 if radar_device_id == nil then radar_device_id = 7 end
 if radar_state_device_id == nil then radar_state_device_id = 8 end
 
+-- 將座艙系統對應到 DCS 裝置類型與腳本
 creators[cms_device_id] = {
     "avLuaDevice",
     LockOn_Options.script_path .. "Systems/cms_system.lua",
@@ -58,6 +61,7 @@ creators[aam_audio_device_id] = {
     LockOn_Options.script_path .. "Systems/aam_audio_system.lua",
 }
 
+-- 註冊操縱指示器 HMCS 與除錯顯示
 indicators = {}
 indicators[#indicators + 1] = { "ccControlsIndicatorBase", LockOn_Options.script_path .. "ControlsIndicator/ControlsIndicator.lua" }
 indicators[#indicators + 1] = { "ccControlsIndicatorBase", LockOn_Options.script_path .. "HMCS/HMCS_init.lua" }

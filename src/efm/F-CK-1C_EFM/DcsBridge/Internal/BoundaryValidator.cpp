@@ -23,6 +23,7 @@ struct NumericSample
 constexpr double kMinimumDamageIntegrity = 0.0;
 constexpr double kMaximumDamageIntegrity = 1.0;
 
+/// @brief 檢查回呼樣本中的數值是否有限，並記錄第一個失敗欄位。
 bool validate_numeric_sample(const NumericSample& sample, DcsBridge::Internal::EfmEventReporter& reporter)
 {
 	for (const NumericField& field : sample.fields)
@@ -162,6 +163,8 @@ bool validate_damage_input(double integrity, EfmEventReporter& reporter)
 	{
 		return false;
 	}
+
+	// 檢查完整度是否位於有效區間
 	if (integrity < kMinimumDamageIntegrity || integrity > kMaximumDamageIntegrity)
 	{
 		reporter.log_damage_integrity_out_of_range(integrity);
@@ -200,6 +203,8 @@ bool validate_simulation_event_input(const ed_fm_simulation_event& event, EfmEve
 	{
 		return true;
 	}
+
+	// 驗證彈射階段的數值
 	return validate_numeric_sample({ "ed_fm_push_simulation_event", { { "event_params[0]", event.event_params[0] } } },
 	                               reporter);
 }
@@ -211,6 +216,8 @@ bool validate_suspension_feedback(int index, const ed_fm_suspension_info* info, 
 		reporter.log_suspension_feedback_error(index, info == nullptr);
 		return false;
 	}
+
+	// 檢查懸吊回饋的數值欄位
 	return validate_numeric_sample({ "ed_fm_suspension_feedback",
 	                                 { { "acting_force_x", info->acting_force[0] },
 	                                   { "acting_force_y", info->acting_force[1] },

@@ -12,6 +12,7 @@ namespace
 {
 constexpr double kTolerance = 1e-9;
 
+/// @brief 核對觀測不可用、版本歸零且原因為無效數值。
 void expect_invalid_numeric(Tests::Context& context, const Core::ObservationStatus& status)
 {
 	TEST_EXPECT(context, !status.available);
@@ -19,6 +20,7 @@ void expect_invalid_numeric(Tests::Context& context, const Core::ObservationStat
 	TEST_EXPECT(context, status.invalid_reason == Core::ObservationInvalidReason::InvalidNumeric);
 }
 
+/// @brief 確認大氣溫度匯出至座艙時由開爾文換算為攝氏。
 void test_atmosphere_temperature_is_exported_in_celsius(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -36,6 +38,7 @@ void test_atmosphere_temperature_is_exported_in_celsius(Tests::Context& context)
 	}
 }
 
+/// @brief 確認非有限溫度不覆寫最後一筆已匯出的座艙數值。
 void test_non_finite_temperature_preserves_last_cockpit_value(Tests::Context& context)
 {
 	for (const double value : { std::numeric_limits<double>::quiet_NaN(),
@@ -45,15 +48,20 @@ void test_non_finite_temperature_preserves_last_cockpit_value(Tests::Context& co
 		Tests::FakeCockpitParameters cockpit;
 		cockpit.set(DcsIds::CockpitParams::TemperatureC, 15.0);
 		DcsBridge::Internal::CockpitBridge bridge(cockpit.api());
+
+		// 檢查非有限樣本的匯出錯誤
 		const auto events = bridge.export_temperature(value);
 		TEST_EXPECT(context, events.count == 1);
 		TEST_EXPECT(context, events.items[0].type == DcsBridge::Internal::CockpitParameterEventType::Error);
 		TEST_EXPECT(context,
 		            events.items[0].reason != nullptr && std::strcmp(events.items[0].reason, "invalid_numeric") == 0);
+
+		// 確認座艙保留最後有效的溫度
 		TEST_EXPECT_NEAR(context, cockpit.value(DcsIds::CockpitParams::TemperatureC), 15.0, kTolerance);
 	}
 }
 
+/// @brief 確認壓力高度觀測以英尺值發布。
 void test_pressure_altitude_observation_is_typed_in_feet(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -66,6 +74,7 @@ void test_pressure_altitude_observation_is_typed_in_feet(Tests::Context& context
 	TEST_EXPECT_NEAR(context, altitude.pressure_altitude_ft, Common::feet(1200.0), kTolerance);
 }
 
+/// @brief 確認缺少有效壓力高度時觀測狀態明確標記為不可用。
 void test_pressure_altitude_unavailability_is_explicit(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -75,6 +84,7 @@ void test_pressure_altitude_unavailability_is_explicit(Tests::Context& context)
 	TEST_EXPECT(context, altitude.status.invalid_reason == Core::ObservationInvalidReason::NotProvided);
 }
 
+/// @brief 確認非有限壓力高度被分類為無效數值。
 void test_non_finite_pressure_altitude_is_rejected(Tests::Context& context)
 {
 	for (const double value : { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity() })
@@ -87,6 +97,7 @@ void test_non_finite_pressure_altitude_is_rejected(Tests::Context& context)
 	}
 }
 
+/// @brief 確認磁航向以角度表示，並正規化至有效角度區間。
 void test_magnetic_heading_observation_is_typed_and_normalized(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -99,6 +110,7 @@ void test_magnetic_heading_observation_is_typed_and_normalized(Tests::Context& c
 	TEST_EXPECT_NEAR(context, heading.magnetic_heading_deg, 10.0, kTolerance);
 }
 
+/// @brief 確認磁航向不可用時保留明確的觀測狀態。
 void test_magnetic_heading_unavailability_is_explicit(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -109,6 +121,7 @@ void test_magnetic_heading_unavailability_is_explicit(Tests::Context& context)
 	TEST_EXPECT(context, heading.status.invalid_reason == Core::ObservationInvalidReason::NotProvided);
 }
 
+/// @brief 確認缺少磁航向座艙參數時回報缺失狀態。
 void test_missing_magnetic_heading_parameter_is_explicit(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -123,6 +136,7 @@ void test_missing_magnetic_heading_parameter_is_explicit(Tests::Context& context
 	TEST_EXPECT(context, input.events.count == 1);
 }
 
+/// @brief 以給定磁航向值檢查無效數值狀態。
 void expect_invalid_magnetic_heading(Tests::Context& context, double value)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -133,12 +147,14 @@ void expect_invalid_magnetic_heading(Tests::Context& context, double value)
 	expect_invalid_numeric(context, heading.status);
 }
 
+/// @brief 確認 NaN 與正無窮磁航向均被拒絕。
 void test_non_finite_magnetic_heading_is_rejected(Tests::Context& context)
 {
 	expect_invalid_magnetic_heading(context, std::numeric_limits<double>::quiet_NaN());
 	expect_invalid_magnetic_heading(context, std::numeric_limits<double>::infinity());
 }
 
+/// @brief 確認零值雷達及紅外線回饋仍可形成有效觀測。
 void test_zero_radar_and_ir_samples_are_available(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -153,6 +169,7 @@ void test_zero_radar_and_ir_samples_are_available(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, observation.ir_seeker.target_range_m, 0.0, kTolerance);
 }
 
+/// @brief 核對雷達及紅外線資料轉入具型別觀測時的欄位與單位。
 void test_typed_radar_and_ir_units(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -172,6 +189,7 @@ void test_typed_radar_and_ir_units(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, observation.ir_seeker.target_range_m, 3100.0, kTolerance);
 }
 
+/// @brief 確認缺失雷達參數只影響雷達可用性，紅外線觀測仍可用。
 void test_missing_radar_parameter_marks_only_radar_unavailable(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -185,6 +203,7 @@ void test_missing_radar_parameter_marks_only_radar_unavailable(Tests::Context& c
 	TEST_EXPECT(context, input.events.count == 1);
 }
 
+/// @brief 確認非有限雷達及紅外線資料各自回報無效數值。
 void test_non_finite_radar_and_ir_values_are_rejected(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -196,6 +215,7 @@ void test_non_finite_radar_and_ir_values_are_rejected(Tests::Context& context)
 	expect_invalid_numeric(context, observation.ir_seeker.status);
 }
 
+/// @brief 確認未定義的雷達模式會產生無效觀測狀態。
 void test_unknown_radar_mode_is_invalid(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -209,6 +229,7 @@ void test_unknown_radar_mode_is_invalid(Tests::Context& context)
 	TEST_EXPECT(context, observation.status.invalid_reason == Core::ObservationInvalidReason::InvalidNumeric);
 }
 
+/// @brief 核對座艙掛點快照的狀態、版本及具型別欄位。
 void test_weapon_station_observation_contract(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -227,6 +248,7 @@ void test_weapon_station_observation_contract(Tests::Context& context)
 	TEST_EXPECT(context, observation.scanned_station_count == 7);
 }
 
+/// @brief 確認無效的掛點快照版本會回報無效觀測。
 void test_weapon_station_invalid_revision_is_explicit(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -238,6 +260,7 @@ void test_weapon_station_invalid_revision_is_explicit(Tests::Context& context)
 	TEST_EXPECT(context, observation.status.invalid_reason == Core::ObservationInvalidReason::InvalidRevision);
 }
 
+/// @brief 確認掛點資料不可用時保留其原因。
 void test_weapon_station_unavailable_reason_is_preserved(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -251,6 +274,7 @@ void test_weapon_station_unavailable_reason_is_preserved(Tests::Context& context
 	TEST_EXPECT(context, observation.status.invalid_reason == Core::ObservationInvalidReason::StationApiError);
 }
 
+/// @brief 確認掛點觀測中的非有限數值被拒絕。
 void test_non_finite_weapon_station_value_is_rejected(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;

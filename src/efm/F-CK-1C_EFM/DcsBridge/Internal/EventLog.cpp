@@ -15,6 +15,7 @@ constexpr size_t kWarningSummaryMessageCapacity = 256;
 constexpr int kRoundTripDoubleDigits = std::numeric_limits<double>::max_digits10;
 constexpr const char* kActiveFileName = "fck1c_efm.log";
 
+/// @brief 將日誌層級轉成輸出標籤。
 const char* level_name(DcsBridge::Internal::EventLevel level)
 {
 	switch (level)
@@ -29,6 +30,7 @@ const char* level_name(DcsBridge::Internal::EventLevel level)
 	return "ERROR";
 }
 
+/// @brief 將計數警告類別轉成輸出識別字。
 const char* warning_kind_name(DcsBridge::Internal::CountedWarningKind kind)
 {
 	switch (kind)
@@ -41,6 +43,7 @@ const char* warning_kind_name(DcsBridge::Internal::CountedWarningKind kind)
 	return "unknown";
 }
 
+/// @brief 將可選模擬時間寫入緩衝區；缺值以連字號表示，截斷時回傳 false。
 bool format_simulation_time(const std::optional<double>& simulation_time_s, char* output, size_t capacity)
 {
 	const int length = simulation_time_s
@@ -77,6 +80,8 @@ bool EventLog::initialize(const char* module_root)
 		set_error(location.error_code);
 		return false;
 	}
+
+	// 開啟輪替後的活動日誌
 	file_ = _fsopen(location.active_path.c_str(), "wb", _SH_DENYNO);
 	if (file_ == nullptr)
 	{
@@ -91,6 +96,8 @@ bool EventLog::format_line(const EventRecord& record, char* output, size_t capac
 	{
 		return false;
 	}
+
+	// 取得本地時鐘並格式化模擬時間
 	SYSTEMTIME wall_clock = {};
 	GetLocalTime(&wall_clock);
 	char simulation_time[64];
@@ -132,6 +139,8 @@ bool EventLog::write_unlocked(const EventRecord& record)
 		set_error(EINVAL);
 		return false;
 	}
+
+	// 寫入完整日誌列並刷新緩衝區
 	const size_t length = strlen(line);
 	if (fwrite(line, 1, length, file_) != length)
 	{
@@ -166,12 +175,16 @@ bool EventLog::write_counted_warning(const CountedWarningEvent& event)
 		set_error(EINVAL);
 		return false;
 	}
+
+	// 累計相同種類和識別碼的警告
 	WarningCounter* counter = find_counter(event.kind, event.id);
 	if (counter != nullptr)
 	{
 		++counter->count;
 		return true;
 	}
+
+	// 保留首次警告並寫入訊息
 	warning_counters_.push_back({ event.kind, event.id, 1 });
 	return write_unlocked({ EventLevel::Warning, event.simulation_time_s, event.first_message });
 }
@@ -202,6 +215,8 @@ bool EventLog::release_flight(const std::optional<double>& simulation_time_s)
 		const bool summary_written = write_summary(counter, simulation_time_s);
 		success = summary_written && success;
 	}
+
+	// 清除航次的警告計數
 	warning_counters_.clear();
 	return success;
 }

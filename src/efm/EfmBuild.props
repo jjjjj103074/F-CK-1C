@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <!-- One profile for Visual Studio, command-line builds, and PR validation. -->
+  <!-- Visual Studio、命令列與 PR 驗證共用的建置設定 -->
   <PropertyGroup>
     <EfmPlatformToolset>v142</EfmPlatformToolset>
     <EfmHostArchitecture>x64</EfmHostArchitecture>
@@ -21,6 +21,8 @@
     <CodeAnalysisRuleSet>NativeRecommendedRules.ruleset</CodeAnalysisRuleSet>
     <CodeAnalysisTreatWarningsAsErrors>true</CodeAnalysisTreatWarningsAsErrors>
   </PropertyGroup>
+
+  <!-- 統一來源與 PDB 路徑以產生可比對的 DLL -->
   <ItemDefinitionGroup>
     <ClCompile>
       <AdditionalOptions>/Brepro /experimental:deterministic /pathmap:"$(EfmRepoRoot)=$(EfmCanonicalSourceRoot)" %(AdditionalOptions)</AdditionalOptions>

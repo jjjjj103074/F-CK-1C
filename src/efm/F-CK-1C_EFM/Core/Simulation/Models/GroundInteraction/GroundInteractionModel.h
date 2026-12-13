@@ -31,12 +31,15 @@ struct GroundInteractionResult
 class GroundInteractionModel final
 {
 public:
+	/// @brief 驗證地面接觸設定並建立模型。
 	explicit GroundInteractionModel(const GroundInteractionConfig& config);
+	/// @brief 釋放地面交互模型狀態。
 	~GroundInteractionModel();
 
 	GroundInteractionModel(const GroundInteractionModel&) = delete;
 	GroundInteractionModel& operator=(const GroundInteractionModel&) = delete;
 
+	/// @brief 依接地、懸吊回饋與推進輸入計算地面補充效應，回傳內部結果參考。
 	const GroundInteractionResult& step(const GroundInteractionModelInput& input);
 
 private:

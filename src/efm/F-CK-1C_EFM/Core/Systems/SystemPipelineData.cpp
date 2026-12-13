@@ -11,6 +11,7 @@ namespace Systems
 {
 namespace
 {
+/// @brief 按飛機資料變體的順序建立槽位型別表。
 template <std::size_t... Indices>
 std::array<std::type_index, sizeof...(Indices)> make_aircraft_data_types(std::index_sequence<Indices...>)
 {
@@ -22,6 +23,7 @@ static_assert(std::variant_size<AircraftDataValue>::value == kAircraftDataSlotCo
 
 const auto kAircraftDataTypes = make_aircraft_data_types(std::make_index_sequence<kAircraftDataSlotCount>{});
 
+/// @brief 回傳資料識別碼所對應的契約型別。
 std::type_index expected_type(AircraftDataId id)
 {
 	return kAircraftDataTypes[Detail::slot(id)];
@@ -42,11 +44,14 @@ std::size_t slot(AircraftDataId id)
 
 void validate_key(const AircraftDataDescriptor& descriptor)
 {
+	// 驗證識別碼及名稱
 	(void)slot(descriptor.id);
 	if (descriptor.name == nullptr || descriptor.name[0] == '\0')
 	{
 		throw std::logic_error("AircraftData key requires a name.");
 	}
+
+	// 比對槽位契約的型別
 	if (expected_type(descriptor.id) != descriptor.type)
 	{
 		throw std::logic_error(std::string("AircraftData key type mismatch: ") + descriptor.name);
@@ -103,16 +108,21 @@ void SystemResult::clear()
 
 void SystemResult::publish_value(const AircraftDataDescriptor& descriptor, const AircraftDataValue& value)
 {
+	// 驗證資料鍵與發布權限
 	Detail::validate_key(descriptor);
 	const std::size_t index = Detail::slot(descriptor.id);
 	if (!writable_[index])
 	{
 		throw std::logic_error(std::string("System published undeclared AircraftData: ") + descriptor.name);
 	}
+
+	// 拒絕同一批次對相同欄位的重複寫入
 	if (pending_.has(index))
 	{
 		throw std::logic_error(std::string("System published AircraftData twice in one step: ") + descriptor.name);
 	}
+
+	// 將值寫入批次暫存結果
 	pending_.assign(value);
 }
 }

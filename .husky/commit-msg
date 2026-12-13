@@ -1,11 +1,12 @@
 #!/bin/sh
-# commit-msg hook: validate commit message format via commitlint
-# Uses local binary directly to avoid npx version compatibility issues.
-set +e  # disable exit-on-error so script continues after commitlint failure
+# 檢查 Git 傳入的提交訊息檔並回傳 commitlint 的結束碼
+set +e
 
+# 取得本機 commitlint 的輸出及結束碼
 RESULT=$(./node_modules/.bin/commitlint --edit "$1" --no-color 2>&1)
 LINT_EXIT=$?
 
+# 顯示失敗原因及提交格式
 if [ $LINT_EXIT -ne 0 ]; then
     echo "[F-CK-1C] Commit rejected: commit message title format is invalid (NOT a Git error)."
     echo "Format : <type>(<scope>): <title>"

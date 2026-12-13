@@ -1,3 +1,4 @@
+# 驗證系統目錄生成器的排序、內容更新與相同內容的重複生成
 param()
 
 $ErrorActionPreference = "Stop"
@@ -14,10 +15,12 @@ $twoEntryCount = 2
 $noPreviousEntryIndex = -1
 $fixedTimestampText = "2000-01-01T00:00:00"
 
+# 依測試系統目錄生成對應的目錄檔
 function Invoke-Generator {
     & $generator -SystemsRoot $systemsRoot -OutputPath $outputPath
 }
 
+# 建立指定系統名稱的測試入口檔
 function Add-FixtureEntry {
     param([string]$Name)
 
@@ -29,6 +32,7 @@ function Add-FixtureEntry {
         [Text.UTF8Encoding]::new($false))
 }
 
+# 檢查生成內容是否包含指定數量及順序的系統入口
 function Assert-Catalog {
     param(
         [int]$Count,
@@ -51,15 +55,18 @@ function Assert-Catalog {
 }
 
 try {
+    # 核對空系統目錄的生成結果
     [IO.Directory]::CreateDirectory($systemsRoot) | Out-Null
     Invoke-Generator
     Assert-Catalog -Count $emptyCatalogCount -OrderedNames @()
 
+    # 以反向建立順序驗證固定排序
     Add-FixtureEntry -Name "Bravo"
     Add-FixtureEntry -Name "Alpha"
     Invoke-Generator
     Assert-Catalog -Count $twoEntryCount -OrderedNames @("Alpha", "Bravo")
 
+    # 驗證內容相同時保留檔案時間
     $fixedTimestamp = [DateTime]::SpecifyKind(
         [DateTime]::Parse($fixedTimestampText),
         [DateTimeKind]::Utc)
@@ -69,6 +76,7 @@ try {
         throw "Unchanged catalog was rewritten."
     }
 
+    # 驗證移除系統後更新目錄
     Remove-Item -LiteralPath (Join-Path $systemsRoot "Bravo") -Recurse
     Invoke-Generator
     Assert-Catalog -Count $singleEntryCount -OrderedNames @("Alpha")

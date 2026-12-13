@@ -32,12 +32,15 @@ struct AerodynamicsResult
 class AerodynamicsModel final
 {
 public:
+	/// @brief 驗證氣動設定並配置各類效應的內部儲存空間。
 	explicit AerodynamicsModel(const AerodynamicsConfig& config);
+	/// @brief 釋放氣動模型狀態。
 	~AerodynamicsModel();
 
 	AerodynamicsModel(const AerodynamicsModel&) = delete;
 	AerodynamicsModel& operator=(const AerodynamicsModel&) = delete;
 
+	/// @brief 依舵面、飛行狀態及機身完整度計算氣動效應與震動，回傳內部結果參考。
 	const AerodynamicsResult& step(const AerodynamicsModelInput& input);
 
 private:

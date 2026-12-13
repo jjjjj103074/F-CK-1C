@@ -26,6 +26,7 @@ constexpr SystemScheduledTime kOneSecond = std::chrono::seconds(1);
 constexpr SystemScheduledTime kLongRunDuration = std::chrono::hours(1);
 constexpr SystemScheduledTime kDurationDeclaredPeriod = std::chrono::milliseconds(10);
 
+/// @brief 建立將每次更新的時間資料寫入指定紀錄的測試系統。
 SystemDefinition timed_recorder(const std::shared_ptr<std::vector<SystemStepContext>>& calls)
 {
 	SystemDefinition definition = { "timed",
@@ -40,6 +41,7 @@ SystemDefinition timed_recorder(const std::shared_ptr<std::vector<SystemStepCont
 	return definition;
 }
 
+/// @brief 驗證飛行觀測可在首個系統週期到期前發布，系統滿一週期才執行。
 void test_first_tick_starts_after_one_full_period(Tests::Context& context)
 {
 	auto calls = std::make_shared<std::vector<SystemStepContext>>();
@@ -47,6 +49,8 @@ void test_first_tick_starts_after_one_full_period(Tests::Context& context)
 	FrameInput frame;
 	AircraftObservation observation;
 	observation.true_airspeed_mps = kHighSpeedObservation;
+
+	// 驗證首個系統更新前可發布觀測
 	(void)step_pipeline_to(pipeline, frame, observation, kTestUpdatePeriod - std::chrono::nanoseconds(1));
 	TEST_EXPECT(context, calls->empty());
 	TEST_EXPECT_NEAR(context,
@@ -63,6 +67,7 @@ void test_first_tick_starts_after_one_full_period(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, calls->front().dt_s, 1.0 / static_cast<double>(kTestUpdateRateHz), kTolerance);
 }
 
+/// @brief 驗證單次推進一秒會執行每個到期的系統更新。
 void test_large_host_interval_runs_every_due_tick(Tests::Context& context)
 {
 	auto calls = std::make_shared<std::vector<SystemStepContext>>();
@@ -78,10 +83,13 @@ void test_large_host_interval_runs_every_due_tick(Tests::Context& context)
 	TEST_EXPECT(context, calls->back().scheduled_time == kOneSecond);
 }
 
+/// @brief 驗證初始化宣告的更新週期會用來排程及計算步進秒數。
 void test_duration_declaration_supplies_its_period(Tests::Context& context)
 {
 	auto calls = std::make_shared<std::vector<SystemStepContext>>();
 	SystemDefinition definition = timed_recorder(calls);
+
+	// 以初始化週期取代測試預設頻率
 	definition.update_rate_hz = std::nullopt;
 	definition.setup = [](SystemSetup& setup)
 	{
@@ -102,6 +110,7 @@ void test_duration_declaration_supplies_its_period(Tests::Context& context)
 	                 kTolerance);
 }
 
+/// @brief 驗證 3 Hz 排程運作一小時仍保有正確的更新次數與末次時間。
 void test_long_run_keeps_exact_tick_count(Tests::Context& context)
 {
 	auto calls = std::make_shared<std::vector<SystemStepContext>>();
@@ -119,6 +128,7 @@ void test_long_run_keeps_exact_tick_count(Tests::Context& context)
 	TEST_EXPECT(context, calls->back().scheduled_time == kLongRunDuration);
 }
 
+/// @brief 建立每次更新遞增致動器指令值的低頻系統。
 SystemDefinition slow_publisher()
 {
 	auto calls = std::make_shared<int>(0);
@@ -138,6 +148,7 @@ SystemDefinition slow_publisher()
 	return definition;
 }
 
+/// @brief 建立讀取致動器指令並將其寫為位置的測試系統。
 SystemDefinition fast_observer()
 {
 	return { "fast_observer",
@@ -154,6 +165,7 @@ SystemDefinition fast_observer()
 		     } };
 }
 
+/// @brief 將 Pipeline 推進至目標時間並回傳致動器觀測位置。
 double observed_position_at(SystemPipeline& pipeline, SystemScheduledTime target)
 {
 	const FrameInput frame;
@@ -163,6 +175,7 @@ double observed_position_at(SystemPipeline& pipeline, SystemScheduledTime target
 	    .symmetric_stabilator.position_rad;
 }
 
+/// @brief 驗證高頻系統在低頻系統發布後的下一個排程時刻讀到更新值。
 void test_different_time_buckets_commit_between_ticks(Tests::Context& context)
 {
 	SystemPipeline pipeline(flight_setup(), { entry(slow_publisher()), entry(fast_observer()) });
@@ -171,6 +184,7 @@ void test_different_time_buckets_commit_between_ticks(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, observed_position_at(pipeline, 3 * kTestUpdatePeriod), kPublisherNext, kTolerance);
 }
 
+/// @brief 將一秒均分為指定數量的主程式畫格，回傳各畫格終點時間。
 std::vector<SystemScheduledTime> make_host_targets(std::size_t frame_count)
 {
 	std::vector<SystemScheduledTime> result;
@@ -184,6 +198,7 @@ std::vector<SystemScheduledTime> make_host_targets(std::size_t frame_count)
 	return result;
 }
 
+/// @brief 使用指定的畫格終點時間推進排程並回傳各次系統更新的時間。
 std::vector<SystemScheduledTime> run_partitioned_schedule(const std::vector<SystemScheduledTime>& targets)
 {
 	auto calls = std::make_shared<std::vector<SystemStepContext>>();
@@ -203,6 +218,7 @@ std::vector<SystemScheduledTime> run_partitioned_schedule(const std::vector<Syst
 	return result;
 }
 
+/// @brief 驗證固定與不規則的畫格間隔產生相同的系統更新時間。
 void test_host_frame_partition_does_not_change_system_ticks(Tests::Context& context)
 {
 	const std::vector<SystemScheduledTime> thirty_fps = run_partitioned_schedule(make_host_targets(kThirtyFpsFrames));
@@ -216,12 +232,15 @@ void test_host_frame_partition_does_not_change_system_ticks(Tests::Context& cont
 	                                                                              std::chrono::milliseconds(333),
 	                                                                              std::chrono::milliseconds(777),
 	                                                                              kOneSecond });
+
+	// 比對各種切分的排程結果
 	TEST_EXPECT(context, thirty_fps == sixty_fps);
 	TEST_EXPECT(context, thirty_fps == one_forty_four_fps);
 	TEST_EXPECT(context, thirty_fps == irregular);
 	TEST_EXPECT(context, thirty_fps.size() == kExpectedOneSecondTicks);
 }
 
+/// @brief 驗證 Pipeline 拒絕早於目前進度的目標時間。
 void test_time_cannot_move_backward(Tests::Context& context)
 {
 	SystemPipeline pipeline(flight_setup(),

@@ -5,6 +5,7 @@ on:
     branches: [main, dev]
     types: [opened, synchronize, reopened, edited]
 
+# 規則提醒工作只能讀取儲存庫內容及更新 PR 通知
 permissions:
   contents: read
   pull-requests: write
@@ -27,7 +28,7 @@ jobs:
             const expected = context.payload.pull_request.base;
             const {data: target} = await github.rest.git.getRef({...context.repo, ref: `heads/${expected.ref}`});
             if (target.object.sha !== expected.sha) core.setFailed('目標分支已更新，請同步目標分支後重跑。');
-      # Use the target branch's notice script.
+      # 權限較高的提醒工作使用目標分支的腳本
       - name: 取出目標版本
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -10,19 +10,25 @@ namespace Systems
 {
 SecondaryFlightControls::SecondaryFlightControls(StartMode start_mode)
 {
+	// 為熱地面起始設定放下的襟翼及縫翼
 	if (start_mode == StartMode::HotGround)
 	{
 		::Systems::configure_hot_ground_start_devices(devices_);
 	}
+
+	// 彙整初始舵面位置
 	refresh_position();
 }
 
 void SecondaryFlightControls::setup(SystemSetup& setup)
 {
+	// 登錄次要舵面的定期輸入與輸出
 	setup.update_rate_hz(kProjectDefinedFallbackUpdateRateHz);
 	setup.read(AircraftDataKeys::kAircraftObservation);
 	setup.read(AircraftDataKeys::kLandingGearData);
 	setup.publish(AircraftDataKeys::kSecondaryControlPosition, position_);
+
+	// 登錄空氣煞車與襟翼操作
 	register_commands(setup);
 }
 
@@ -45,8 +51,12 @@ void SecondaryFlightControls::step(const SystemStepContext& context,
                                    SystemResult& result)
 {
 	(void)context;
+
+	// 讀取真空速及起落架位置
 	const AircraftObservation& observation = aircraft.read(AircraftDataKeys::kAircraftObservation);
 	const double gear = aircraft.read(AircraftDataKeys::kLandingGearData).position_normalized;
+
+	// 更新並發布次要舵面位置
 	result.publish(AircraftDataKeys::kSecondaryControlPosition, step(observation.true_airspeed_mps, gear));
 }
 

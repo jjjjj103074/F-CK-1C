@@ -25,6 +25,7 @@ inline constexpr const char* kBeginFuelFrameOperation = "begin_fuel_frame";
 inline constexpr const char* kSystemCreateOperation = "create";
 inline constexpr const char* kSystemSetupOperation = "setup";
 
+/// @brief 以系統識別碼與操作名稱執行動作，保留動作的回傳值並為錯誤附上執行歸屬。
 template <typename Action>
 decltype(auto) invoke_system_action(const std::string& system_id, const char* operation, Action&& action)
 {
@@ -32,6 +33,7 @@ decltype(auto) invoke_system_action(const std::string& system_id, const char* op
 	                                                  std::forward<Action>(action));
 }
 
+/// @brief 回傳附有系統識別碼與操作名稱的處理器，轉送原有參數與結果。
 template <typename Result, typename... Arguments>
 std::function<Result(Arguments...)> with_system_context(const std::string& system_id,
                                                         const char* operation,
@@ -48,6 +50,7 @@ std::function<Result(Arguments...)> with_system_context(const std::string& syste
 	};
 }
 
+/// @brief 對燃油管理介面的每個操作保留其系統與操作歸屬。
 inline FuelManagementHandlers with_system_context(const std::string& system_id, FuelManagementHandlers handlers)
 {
 	return { with_system_context(system_id, kReadFuelOperation, std::move(handlers.read)),

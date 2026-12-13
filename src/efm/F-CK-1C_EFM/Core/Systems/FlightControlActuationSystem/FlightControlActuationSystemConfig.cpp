@@ -7,6 +7,7 @@
 
 namespace
 {
+/// @brief 判斷單軸的行程、速率與時間常數是否均為有限正值。
 bool valid_axis(const Core::Systems::FlightControlAxisConfig& axis)
 {
 	return std::isfinite(axis.maximum_deflection_rad) && std::isfinite(axis.rate_limit_rad_s) &&
@@ -14,10 +15,10 @@ bool valid_axis(const Core::Systems::FlightControlAxisConfig& axis)
 	       axis.rate_limit_rad_s > 0.0 && axis.lag_time_constant_s > 0.0;
 }
 
+/// @brief 建立本模組的三軸行程、速率和延遲設定。
 Core::Systems::FlightControlActuationSystemConfig make_fck1c_config()
 {
-	// Project-defined values migrated from the legacy FCC actuator model.
-	// Public F-CK-1C actuator limits and dynamics have not been confirmed.
+	// 專案採用的致動器模型參數
 	return { { Common::rad(25.0), Common::rad(120.0), 0.04 },
 		     { Common::rad(22.0), Common::rad(110.0), 0.05 },
 		     { Common::rad(30.0), Common::rad(80.0), 0.07 } };

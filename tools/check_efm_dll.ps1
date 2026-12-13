@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
-    Load, resolve the recorded exports, and unload a DLL in an isolated x64 process.
-    No EFM callback is called, and DCS is not launched.
+    在獨立 x64 行程載入指定的 DLL、查找基準接口並卸載 DLL。
+    輸出載入、接口、卸載、雜湊與 DCS 執行狀態的 JSON。
 #>
 param([string]$DllPath = '', [string]$BaselinePath = '', [string]$ExpectedSha256 = '',
     [ValidateRange(1, 120)][int]$TimeoutSeconds = 30, [switch]$ChildProcess)
@@ -19,6 +19,8 @@ if ($env:OS -ne 'Windows_NT' -or -not [Environment]::Is64BitProcess) { throw '�
 if ($ExpectedSha256 -and $ExpectedSha256 -notmatch '^[A-Fa-f0-9]{64}$') { throw 'ExpectedSha256 需為完整 SHA256。' }
 $actualHash = Get-EfmSha256 $DllPath
 if ($ExpectedSha256 -and $actualHash -ne $ExpectedSha256) { throw "載入前 DLL 雜湊不符。`n預期：$ExpectedSha256`n目前：$actualHash" }
+
+# 載入並驗證接口名稱基準
 $expected = @(Get-Content -LiteralPath $BaselinePath | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
 if ($expected.Count -eq 0 -or @($expected | Sort-Object -Unique).Count -ne $expected.Count) { throw '接口基準為空或有重複名稱。' }
 foreach ($name in $expected) { if ($name -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') { throw "接口名稱格式錯誤：$name" } }
@@ -41,10 +43,11 @@ public static class EfmDllLoader
 }
 '@
     [void][EfmDllLoader]::SetErrorMode(0x8003)
-    # Resolve imports and run initialization normally, never resource-only loading.
+    # 載入相依 DLL 並執行初始化
     $module = [EfmDllLoader]::LoadLibraryExW($DllPath, [IntPtr]::Zero, 0x00000900)
     if ($module -eq [IntPtr]::Zero) { throw "DLL 載入失敗（Win32 錯誤 $([Runtime.InteropServices.Marshal]::GetLastWin32Error())）。" }
     try {
+        # 驗證匯出接口可查找
         foreach ($name in $expected) {
             if ([EfmDllLoader]::GetProcAddress($module, $name) -eq [IntPtr]::Zero) { throw "缺少 DLL 接口：$name" }
         }
@@ -56,7 +59,7 @@ public static class EfmDllLoader
     exit 0
 }
 
-# A crash or stalled DllMain must fail without hanging the PR runner.
+# 建立有逾時限制的獨立 DLL 檢查行程
 $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
 foreach ($argument in @($PSCommandPath, $DllPath, $BaselinePath)) {
     if ($argument -match '["\r\n\x00]') { throw 'DLL 路徑含無效字元。' }
@@ -71,6 +74,8 @@ $process.StartInfo.RedirectStandardOutput = $true
 $process.StartInfo.RedirectStandardError = $true
 $process.StartInfo.StandardOutputEncoding = [Text.UTF8Encoding]::new($false)
 $process.StartInfo.StandardErrorEncoding = [Text.UTF8Encoding]::new($false)
+
+# 鎖定已核對雜湊的 DLL 防止檢查期間變動
 $lockedDll = [IO.File]::Open($DllPath, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
 try {
     [void]$process.Start()
@@ -81,6 +86,8 @@ try {
         $process.WaitForExit()
         throw "DLL 載入逾時（$TimeoutSeconds 秒）。"
     }
+
+    # 驗證子行程回傳的載入結果
     $outText = $stdout.GetAwaiter().GetResult()
     $errorText = $stderr.GetAwaiter().GetResult()
     if ($process.ExitCode -ne 0) { throw "DLL 檢查失敗（結束碼 $($process.ExitCode)）。`n$errorText`n$outText" }

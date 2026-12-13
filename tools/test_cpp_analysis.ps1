@@ -1,4 +1,5 @@
-﻿param([string]$RepoRoot = '')
+﻿# 在指定儲存庫的暫存目錄驗證 EFM 編譯警告與靜態分析的判定範圍
+param([string]$RepoRoot = '')
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -8,12 +9,15 @@ $fixtureRoot = Join-Path $RepoRoot ('tmp\cpp-analysis-tests-' + [Guid]::NewGuid(
 $projectRoot = Join-Path $fixtureRoot 'src\efm\F-CK-1C_EFM'
 [IO.Directory]::CreateDirectory($projectRoot) | Out-Null
 try {
+    # 複製正式建置配方及工具腳本
     foreach ($file in @('src\efm\EfmBuild.props', 'src\efm\EfmBuild.targets',
             'tools\check_efm_toolchain.ps1', 'tools\efm-build-common.ps1')) {
         $destination = Join-Path $fixtureRoot $file
         [IO.Directory]::CreateDirectory((Split-Path -Parent $destination)) | Out-Null
         Copy-Item -LiteralPath (Join-Path $RepoRoot $file) -Destination $destination
     }
+
+    # 建立使用正式建置配方的測試專案
     $project = @'
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
@@ -38,6 +42,8 @@ try {
 </Project>
 '@
     [IO.File]::WriteAllText((Join-Path $projectRoot 'F-CK-1C_EFM.vcxproj'), $project)
+
+    # 準備外部標頭與 SDK 標頭的測試資料
     foreach ($directory in @('ThirdParty', 'include')) {
         [IO.Directory]::CreateDirectory((Join-Path $projectRoot $directory)) | Out-Null
     }
@@ -46,6 +52,8 @@ struct ExternalState { int value; ExternalState() {} };
 inline int external_callback(int unused) { return 1; }
 '@)
     [IO.File]::WriteAllText((Join-Path $projectRoot 'include\probe.h'), 'struct SdkState { int value; SdkState() {} };')
+
+    # 建置各種警告與分析測試案例
     $cases = @(
         @{ Name = 'external'; Analyze = $true; Code = ''; Source = '#include <probe.h>' + "`n" + 'extern "C" __declspec(dllexport) int fixture() { ExternalState value; return external_callback(0); }' },
         @{ Name = 'compiler'; Analyze = $false; Code = 'C4100'; Source = 'extern "C" __declspec(dllexport) int fixture(int unused) { return 1; }' },
@@ -59,12 +67,14 @@ inline int external_callback(int unused) { return 1; }
             (Join-Path $PSScriptRoot 'build_efm.ps1'), '-RepoRoot', $fixtureRoot, '-LogDirectory', $logs)
         if ($case.Analyze) { $arguments += '-Analyze' }
         try {
-            # Windows PowerShell turns expected child stderr into error records.
+            # 收集 Windows PowerShell 將子行程錯誤輸出轉成的錯誤紀錄
             $ErrorActionPreference = 'Continue'
             $output = @(& powershell.exe @arguments 2>&1)
             $exitCode = $LASTEXITCODE
         }
         finally { $ErrorActionPreference = 'Stop' }
+
+        # 核對建置結束碼及診斷
         $log = [IO.File]::ReadAllText((Join-Path $logs 'dll-build.log'))
         if ($case.Code) {
             if ($exitCode -eq 0 -or $log -notmatch $case.Code) { throw "$($case.Name): expected rejection for $($case.Code).`n$($output -join "`n")" }
@@ -76,6 +86,7 @@ inline int external_callback(int unused) { return 1; }
     Write-Output 'C++ analysis fixtures passed: 4 checks.'
 }
 finally {
+    # 清除已確認路徑的測試目錄
     $resolved = [IO.Path]::GetFullPath($fixtureRoot)
     if (-not $resolved.StartsWith($RepoRoot.TrimEnd('\') + '\tmp\cpp-analysis-tests-', [StringComparison]::OrdinalIgnoreCase)) { throw 'Fixture path is outside the workspace temporary directory.' }
     Remove-Item -LiteralPath $resolved -Recurse -Force

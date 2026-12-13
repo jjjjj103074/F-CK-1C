@@ -50,6 +50,7 @@ static_assert(
     std::is_same<decltype(Core::Systems::fck1c_landing_gear_config()), const Core::Systems::LandingGearConfig&>::value,
     "Landing-gear production config must be read-only.");
 
+/// @brief 先核對實際表格長度，再以固定容許值逐格比對預期資料。
 template <std::size_t Size>
 void expect_table(Tests::Context& context, const std::vector<double>& actual, const std::array<double, Size>& expected)
 {
@@ -64,6 +65,7 @@ void expect_table(Tests::Context& context, const std::vector<double>& actual, co
 	}
 }
 
+/// @brief 以固定容許值逐格比較實際與預期的等長陣列。
 template <std::size_t Size>
 void expect_array(Tests::Context& context,
                   const std::array<double, Size>& actual,
@@ -75,6 +77,7 @@ void expect_array(Tests::Context& context,
 	}
 }
 
+/// @brief 以固定容許值比較實際與預期向量的三個分量。
 void expect_vec3(Tests::Context& context, const Common::Vec3& actual, const Common::Vec3& expected)
 {
 	TEST_EXPECT_NEAR(context, actual.x, expected.x, kTolerance);
@@ -82,6 +85,7 @@ void expect_vec3(Tests::Context& context, const Common::Vec3& actual, const Comm
 	TEST_EXPECT_NEAR(context, actual.z, expected.z, kTolerance);
 }
 
+/// @brief 執行設定建立動作，回傳是否以無效參數例外拒絕。
 template <typename Action> bool rejects_invalid_config(Action action)
 {
 	try
@@ -95,6 +99,7 @@ template <typename Action> bool rejects_invalid_config(Action action)
 	return false;
 }
 
+/// @brief 核對正式氣動設定的機身尺寸、係數及馬赫數查表資料。
 void test_aerodynamics_production_config(Tests::Context& context)
 {
 	const auto& config = Core::Simulation::fck1c_aerodynamics_config();
@@ -113,6 +118,8 @@ void test_aerodynamics_production_config(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, config.cx_stabilator_per_rad, 0.008 / Common::rad(25.0), kTolerance);
 	TEST_EXPECT_NEAR(context, config.cy_flap, 0.3, kTolerance);
 	TEST_EXPECT_NEAR(context, config.airbrake_pitch_moment_coefficient, 0.003, kTolerance);
+
+	// 比對馬赫數節點與各節點係數
 	expect_table(context, config.mach_table, kAerodynamicMach);
 	expect_table(context, config.cx_zero_table, kCxZero);
 	expect_table(context, config.cy_alpha_table, kCyAlpha);
@@ -120,6 +127,7 @@ void test_aerodynamics_production_config(Tests::Context& context)
 	expect_table(context, config.cy_max_table, kCyMax);
 }
 
+/// @brief 核對正式發動機設定的乾推力反應、油門表與加力參數。
 void test_engine_production_config(Tests::Context& context)
 {
 	const auto& engine = Core::Systems::fck1c_engine_config();
@@ -129,6 +137,8 @@ void test_engine_production_config(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, engine.spool_down_tau_s, 4.0, kTolerance);
 	expect_table(context, engine.throttle_input_table_normalized, kEngineMach);
 	expect_table(context, engine.power_table_normalized, kEnginePower);
+
+	// 核對加力區間及動態設定
 	TEST_EXPECT_NEAR(context, engine.afterburner.detent_normalized, 0.70, kTolerance);
 	TEST_EXPECT_NEAR(context, engine.afterburner.fuel_factor, 2.2, kTolerance);
 	TEST_EXPECT_NEAR(context, engine.afterburner.core_rpm_0_1, 0.94, kTolerance);
@@ -138,6 +148,7 @@ void test_engine_production_config(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, engine.afterburner.light_throttle_output_min_normalized, 0.88, kTolerance);
 }
 
+/// @brief 核對正式推進模型的推力表、參考推力與左右推力作用點。
 void test_propulsion_production_config(Tests::Context& context)
 {
 	const auto& propulsion = Core::Simulation::fck1c_propulsion_config();
@@ -145,6 +156,8 @@ void test_propulsion_production_config(Tests::Context& context)
 	expect_table(context, propulsion.max_thrust_table_n, kMaxThrust);
 	TEST_EXPECT_NEAR(context, propulsion.afterburner_thrust_factor, 1.73, kTolerance);
 	TEST_EXPECT_NEAR(context, Core::Simulation::fck1c_carrier_launch_reference_thrust_n(), 53600.0, kTolerance);
+
+	// 核對左右發動機的推力作用位置
 	TEST_EXPECT_NEAR(context, propulsion.left_engine_position_body_m.x, -3.793, kTolerance);
 	TEST_EXPECT_NEAR(context, propulsion.left_engine_position_body_m.y, -0.391, kTolerance);
 	TEST_EXPECT_NEAR(context, propulsion.left_engine_position_body_m.z, -0.716, kTolerance);
@@ -153,6 +166,7 @@ void test_propulsion_production_config(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, propulsion.right_engine_position_body_m.z, 0.716, kTolerance);
 }
 
+/// @brief 核對正式地面互動設定的接觸點、彈簧、阻尼與備用地面力開關。
 void test_ground_interaction_production_config(Tests::Context& context)
 {
 	const auto& config = Core::Simulation::fck1c_ground_interaction_config();
@@ -166,12 +180,14 @@ void test_ground_interaction_production_config(Tests::Context& context)
 	TEST_EXPECT(context, !config.enable_fallback_ground_forces);
 }
 
+/// @brief 核對正式起落架設定的三個車輪半徑。
 void test_landing_gear_production_config(Tests::Context& context)
 {
 	const auto& landing = Core::Systems::fck1c_landing_gear_config();
 	expect_array(context, landing.wheel_radius_m, kWheelRadius);
 }
 
+/// @brief 驗證發動機系統拒絕零加力衰減時間及不遞增的油門表。
 void test_engine_owner_rejects_invalid_config(Tests::Context& context)
 {
 	auto invalid_drop_time = Core::Systems::fck1c_engine_config();
@@ -182,6 +198,8 @@ void test_engine_owner_rejects_invalid_config(Tests::Context& context)
 	                {
 		                (void)Core::Systems::make_engine_system_entry(invalid_drop_time);
 	                }));
+
+	// 用重複的油門節點驗證輸入表必須嚴格遞增
 	auto invalid_schedule = Core::Systems::fck1c_engine_config();
 	invalid_schedule.throttle_input_table_normalized[1] = invalid_schedule.throttle_input_table_normalized[0];
 	TEST_EXPECT(context,
@@ -192,6 +210,7 @@ void test_engine_owner_rejects_invalid_config(Tests::Context& context)
 	                }));
 }
 
+/// @brief 驗證起落架系統拒絕非有限的輪半徑。
 void test_landing_owner_rejects_invalid_config(Tests::Context& context)
 {
 	auto config = Core::Systems::fck1c_landing_gear_config();
@@ -204,6 +223,7 @@ void test_landing_owner_rejects_invalid_config(Tests::Context& context)
 	                }));
 }
 
+/// @brief 驗證氣動、推進及地面互動模型各自在建構時拒絕無效設定。
 void test_model_owners_reject_invalid_config(Tests::Context& context)
 {
 	auto aerodynamics = Core::Simulation::fck1c_aerodynamics_config();
@@ -230,6 +250,8 @@ void test_model_owners_reject_invalid_config(Tests::Context& context)
 	                {
 		                Core::Simulation::AerodynamicsModel model(invalid_airbrake);
 	                }));
+
+	// 用重複的馬赫數驗證推進模型拒絕無效查表
 	auto propulsion = Core::Simulation::fck1c_propulsion_config();
 	propulsion.mach_table[1] = propulsion.mach_table[0];
 	TEST_EXPECT(context,
@@ -238,6 +260,8 @@ void test_model_owners_reject_invalid_config(Tests::Context& context)
 	                {
 		                Core::Simulation::PropulsionModel model(propulsion);
 	                }));
+
+	// 用非有限彈簧係數驗證地面互動模型拒絕無效設定
 	auto ground = Core::Simulation::fck1c_ground_interaction_config();
 	ground.spring_rate_n_m[0] = std::numeric_limits<double>::quiet_NaN();
 	TEST_EXPECT(context,

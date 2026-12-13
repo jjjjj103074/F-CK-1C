@@ -4,7 +4,7 @@ indicator_type = indicator_types.COMMON
 purposes = { render_purpose.SCREENSPACE_INSIDE_COCKPIT, render_purpose.HUD_ONLY_VIEW }
 screenspace_scale = 4
 
--------PAGE IDs-------
+-- 初始頁面由操縱指示器的共用子頁組成
 id_Page = {
     MAIN = 0,
 }
@@ -16,9 +16,8 @@ id_pagesubset = {
 page_subsets = {}
 page_subsets[id_pagesubset.COMMON] = LockOn_Options.script_path .. "ControlsIndicator\\ControlsIndicator_page.lua"
 
-----------------------
 pages = {}
 pages[id_Page.MAIN] = { id_pagesubset.COMMON }
 init_pageID = id_Page.MAIN
 
-need_to_be_closed = true -- close lua state after initialization
+need_to_be_closed = true

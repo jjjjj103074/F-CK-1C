@@ -14,6 +14,7 @@ constexpr std::size_t kDrawArgumentCount = DcsIds::DrawArgs::AirbrakeTertiary + 
 
 using DrawArgumentBuffer = std::array<EdDrawArgument, kDrawArgumentCount>;
 
+/// @brief 建立含可用旗標、舵面、起落架、引擎及燃油值的輸出測試樣本。
 Core::FrameOutput make_frame_output()
 {
 	Core::FrameOutput output;
@@ -41,6 +42,7 @@ Core::FrameOutput make_frame_output()
 	return output;
 }
 
+/// @brief 核對飛行輸出轉為繪圖參數狀態時的欄位對應及舵面正規化。
 void test_draw_arg_projection(Tests::Context& context)
 {
 	const DcsBridge::DrawArgState state = DcsBridge::make_draw_arg_state(make_frame_output());
@@ -61,6 +63,7 @@ void test_draw_arg_projection(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, state.wheel_spin_phase_0_1[2], 3.0, kTolerance);
 }
 
+/// @brief 套用給定繪圖狀態，回傳填入後的繪圖參數緩衝區。
 DrawArgumentBuffer apply_draw_args(const DcsBridge::DrawArgState& state)
 {
 	DrawArgumentBuffer draw_args = {};
@@ -68,11 +71,13 @@ DrawArgumentBuffer apply_draw_args(const DcsBridge::DrawArgState& state)
 	return draw_args;
 }
 
+/// @brief 核對指定索引的繪圖參數值。
 void expect_draw_arg(Tests::Context& context, const DrawArgumentBuffer& draw_args, std::size_t index, double expected)
 {
 	TEST_EXPECT_NEAR(context, draw_args[index].f, expected, kDrawArgTolerance);
 }
 
+/// @brief 核對起落架位置寫入三個對應引數，前輪轉向寫入獨立引數。
 void test_landing_gear_draw_args(Tests::Context& context)
 {
 	DcsBridge::DrawArgState state = {};
@@ -85,6 +90,7 @@ void test_landing_gear_draw_args(Tests::Context& context)
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::NoseWheelSteering, -0.4);
 }
 
+/// @brief 比較指定方向舵命令的兩個繪圖引數與預期值。
 void expect_rudder_pair(Tests::Context& context, double command, double expected)
 {
 	DcsBridge::DrawArgState state = {};
@@ -94,6 +100,7 @@ void expect_rudder_pair(Tests::Context& context, double command, double expected
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::RudderSecondary, expected);
 }
 
+/// @brief 確認兩個方向舵引數同步，且超出範圍的命令受限幅。
 void test_rudder_draw_args(Tests::Context& context)
 {
 	expect_rudder_pair(context, -1.0, -1.0);
@@ -103,6 +110,7 @@ void test_rudder_draw_args(Tests::Context& context)
 	expect_rudder_pair(context, 2.0, 1.0);
 }
 
+/// @brief 核對左右升降舵及副翼與襟翼合成後的引數。
 void test_primary_control_surface_draw_args(Tests::Context& context)
 {
 	DcsBridge::DrawArgState state = {};
@@ -116,6 +124,7 @@ void test_primary_control_surface_draw_args(Tests::Context& context)
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::LeftFlaperon, -0.3);
 }
 
+/// @brief 確認左右襟副翼對正、負副翼命令作相反變化。
 void test_opposed_flaperon_directions(Tests::Context& context)
 {
 	DcsBridge::DrawArgState state = {};
@@ -129,6 +138,7 @@ void test_opposed_flaperon_directions(Tests::Context& context)
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::LeftFlaperon, 1.0);
 }
 
+/// @brief 核對各片減速板及前緣襟翼的繪圖引數。
 void test_secondary_surface_draw_args(Tests::Context& context)
 {
 	DcsBridge::DrawArgState state = {};
@@ -142,6 +152,7 @@ void test_secondary_surface_draw_args(Tests::Context& context)
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::RightSlat, 0.8);
 }
 
+/// @brief 核對左右後燃器比例與噴嘴開度寫入各自的引數。
 void test_engine_draw_args(Tests::Context& context)
 {
 	DcsBridge::DrawArgState state = {};
@@ -156,6 +167,7 @@ void test_engine_draw_args(Tests::Context& context)
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::RightNozzle, 0.9);
 }
 
+/// @brief 核對三個輪位的旋轉相位寫入各自的引數。
 void test_wheel_spin_draw_args(Tests::Context& context)
 {
 	DcsBridge::DrawArgState state = {};
@@ -168,6 +180,7 @@ void test_wheel_spin_draw_args(Tests::Context& context)
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::RightWheelSpin, 0.3);
 }
 
+/// @brief 以越界輸入核對繪圖欄位各自使用的單向或雙向範圍。
 void test_draw_arg_clamping(Tests::Context& context)
 {
 	DcsBridge::DrawArgState state = {};
@@ -183,6 +196,8 @@ void test_draw_arg_clamping(Tests::Context& context)
 	state.left_nozzle_aperture_normalized = 2.0;
 	state.right_nozzle_aperture_normalized = -2.0;
 	state.slats_position_normalized = 2.0;
+
+	// 核對操縱面與起落架的限幅端點
 	const DrawArgumentBuffer draw_args = apply_draw_args(state);
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::NoseGear, 1.0);
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::NoseWheelSteering, -1.0);
@@ -191,16 +206,23 @@ void test_draw_arg_clamping(Tests::Context& context)
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::LeftFlaperon, -1.0);
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::RudderPrimary, 1.0);
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::AirbrakePrimary, 1.0);
+
+	// 核對後燃器與噴嘴限制在零到一
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::LeftAfterburner, 0.0);
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::RightAfterburner, 1.0);
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::LeftNozzle, 1.0);
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::RightNozzle, 0.0);
+
+	// 核對前緣襟翼的開度上限
 	expect_draw_arg(context, draw_args, DcsIds::DrawArgs::LeftSlat, 1.0);
 }
 
+/// @brief 核對飛行輸出轉為參數匯出狀態的可用性、操縱、引擎及燃油欄位。
 void test_param_projection(Tests::Context& context)
 {
 	const DcsBridge::ParamExportState state = DcsBridge::make_param_export_state(make_frame_output());
+
+	// 核對資料可用性與起落架輸出
 	TEST_EXPECT(context, state.suspension_feedback_available);
 	TEST_EXPECT(context, state.atmosphere_available);
 	TEST_EXPECT(context, state.any_weight_on_wheels);
@@ -209,9 +231,13 @@ void test_param_projection(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, state.wheel_spin_phase_0_1[2], 3.0, kTolerance);
 	TEST_EXPECT_NEAR(context, state.wheel_brake_left_normalized, 0.35, kTolerance);
 	TEST_EXPECT_NEAR(context, state.wheel_brake_right_normalized, 0.45, kTolerance);
+
+	// 核對三軸操縱輸入
 	TEST_EXPECT_NEAR(context, state.pitch_input_normalized, 0.11, kTolerance);
 	TEST_EXPECT_NEAR(context, state.roll_input_normalized, 0.12, kTolerance);
 	TEST_EXPECT_NEAR(context, state.yaw_input_normalized, 0.13, kTolerance);
+
+	// 核對雙發動機狀態與油門訊號
 	TEST_EXPECT(context, state.left_engine_switch);
 	TEST_EXPECT(context, !state.right_engine_switch);
 	TEST_EXPECT_NEAR(context, state.left_throttle_input_normalized, 0.7, kTolerance);
@@ -222,12 +248,15 @@ void test_param_projection(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, state.right_engine_power_readout_normalized, 0.82, kTolerance);
 	TEST_EXPECT_NEAR(context, state.left_thrust_force_n, 12000.0, kTolerance);
 	TEST_EXPECT_NEAR(context, state.right_thrust_force_n, 13000.0, kTolerance);
+
+	// 核對大氣與燃油讀值
 	TEST_EXPECT_NEAR(context, state.atmosphere_temperature_k, 288.0, kTolerance);
 	TEST_EXPECT_NEAR(context, state.internal_fuel_kg, 900.0, kTolerance);
 	TEST_EXPECT_NEAR(context, state.total_fuel_kg, 1100.0, kTolerance);
 	TEST_EXPECT_NEAR(context, state.total_fuel_flow_kg_s, 1.5, kTolerance);
 }
 
+/// @brief 確認空白飛行輸出未將懸吊或大氣資料標成可用。
 void test_unavailable_projection_metadata(Tests::Context& context)
 {
 	const DcsBridge::ParamExportState state = DcsBridge::make_param_export_state(Core::FrameOutput());

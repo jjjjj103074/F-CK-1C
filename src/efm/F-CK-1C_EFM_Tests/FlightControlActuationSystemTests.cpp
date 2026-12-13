@@ -28,6 +28,7 @@ static_assert(std::is_same<decltype(fck1c_flight_control_actuation_system_config
                            const FlightControlActuationSystemConfig&>::value,
               "Production actuation configuration must be read-only.");
 
+/// @brief 回傳指定的致動器設定在建立系統項目時是否遭到拒絕。
 bool rejects_invalid_config(FlightControlActuationSystemConfig config)
 {
 	try
@@ -41,6 +42,7 @@ bool rejects_invalid_config(FlightControlActuationSystemConfig config)
 	return false;
 }
 
+/// @brief 驗證使用的舵面角度與角速度設定已換成弧度單位。
 void test_production_config_uses_radians(Tests::Context& context)
 {
 	const auto& config = fck1c_flight_control_actuation_system_config();
@@ -49,6 +51,7 @@ void test_production_config_uses_radians(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, config.rudder.maximum_deflection_rad, Common::rad(30.0), kTolerance);
 }
 
+/// @brief 驗證零角速率限制與非有限時間常數都不能用於建立致動系統。
 void test_invalid_config_is_rejected(Tests::Context& context)
 {
 	auto config = fck1c_flight_control_actuation_system_config();
@@ -59,6 +62,7 @@ void test_invalid_config_is_rejected(Tests::Context& context)
 	TEST_EXPECT(context, rejects_invalid_config(config));
 }
 
+/// @brief 驗證致動器從移動時的速率限制過渡到停止後的位置限制。
 void test_actuator_owns_physical_dynamics(Tests::Context& context)
 {
 	FlightControlActuationSystem system(fck1c_flight_control_actuation_system_config());
@@ -72,6 +76,8 @@ void test_actuator_owns_physical_dynamics(Tests::Context& context)
 	TEST_EXPECT(context, first.symmetric_stabilator.rate_limited);
 	TEST_EXPECT(context, first.symmetric_stabilator.position_limit == FlightControlPositionLimit::None);
 	TEST_EXPECT(context, !first.symmetric_stabilator.at_position_limit);
+
+	// 確認持續越界需求受正向行程限制
 	for (int step = 0; step < kStopReachStepCount; ++step)
 	{
 		(void)system.update({ kOvertravelCommand, 0.0, 0.0 }, kActuatorDt);
@@ -107,6 +113,7 @@ void test_normalized_demand_to_physical_travel(Tests::Context& context)
 	}
 }
 
+/// @brief 回傳發布固定舵面需求的測試系統項目。
 SystemEntry command_source()
 {
 	const SystemDefinition source = { "actuator_command_source",
@@ -119,6 +126,7 @@ SystemEntry command_source()
 	return entry(source);
 }
 
+/// @brief 驗證第一個致動週期到期前後的位置差異。
 void test_pipeline_runs_actuator_at_256_hz(Tests::Context& context)
 {
 	SystemPipeline pipeline(
@@ -127,11 +135,15 @@ void test_pipeline_runs_actuator_at_256_hz(Tests::Context& context)
 	      make_flight_control_actuation_system_entry(fck1c_flight_control_actuation_system_config()) });
 	const FrameInput frame;
 	const AircraftObservation observation;
+
+	// 推進至第一個週期前一奈秒
 	const auto before = step_pipeline_to(pipeline, frame, observation, kActuatorPeriod - std::chrono::nanoseconds(1));
 	TEST_EXPECT_NEAR(context,
 	                 before.read(AircraftDataKeys::kFlightControlActuatorState).symmetric_stabilator.position_rad,
 	                 0.0,
 	                 kTolerance);
+
+	// 推進至第一個致動週期並確認舵面開始位移
 	const auto after = step_pipeline_to(pipeline, frame, observation, kActuatorPeriod);
 	TEST_EXPECT(context,
 	            after.read(AircraftDataKeys::kFlightControlActuatorState).symmetric_stabilator.position_rad > 0.0);

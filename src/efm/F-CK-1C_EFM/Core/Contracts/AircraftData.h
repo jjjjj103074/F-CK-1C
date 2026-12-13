@@ -9,10 +9,8 @@
 
 namespace Core
 {
-// Retained SystemPipeline flight-state contract. Field suffixes are the unit
-// authority. Local-body signs match DCS: right roll and nose-up pitch are
-// positive; nose-left yaw is positive. Magnetic heading is independent and
-// increases clockwise toward the right.
+/// @brief 系統流程的飛機狀態觀測，單位依欄位後綴。
+/// 機體軸以右滾、抬頭及左偏航為正。獨立的磁航向以順時針方向增加。
 struct AircraftObservation
 {
 	double altitude_asl_m = 0.0;
@@ -37,8 +35,7 @@ struct AircraftObservation
 
 struct PilotControlSignal
 {
-	// Normalized Core control convention: pull/right-roll/left-yaw are positive.
-	// DCS raw axis signs are adapted before this contract is published.
+	// 正規化操縱方向以拉桿、右滾及左偏航為正
 	double pitch_axis_normalized = 0.0;
 	double roll_axis_normalized = 0.0;
 	double yaw_axis_normalized = 0.0;
@@ -47,6 +44,7 @@ struct PilotControlSignal
 	double yaw_trim_normalized = 0.0;
 };
 
+/// @brief 飛控輸入的飛行觀測及氣壓高度、磁航向可用旗標。
 struct FlightControlObservation
 {
 	double pressure_altitude_ft = 0.0;
@@ -67,6 +65,7 @@ struct FlightControlObservation
 	bool pressure_altitude_available = false;
 };
 
+/// @brief 從飛機、大氣高度及磁航向觀測組合飛控資料，換算垂直速度與氣流角單位。
 inline FlightControlObservation make_flight_control_observation(const AircraftObservation& source,
                                                                 const PressureAltitudeObservation& pressure_altitude,
                                                                 const MagneticHeadingObservation& heading)
@@ -106,6 +105,7 @@ enum class FlightControlPositionLimit
 	Positive
 };
 
+/// @brief 單一操縱面的實際角度、角速率及位置、速率限制狀態。
 struct FlightControlSurfaceState
 {
 	double position_rad = 0.0;
@@ -116,6 +116,7 @@ struct FlightControlSurfaceState
 	bool saturated = false;
 };
 
+/// @brief 三軸操縱面位置及任一操縱面飽和的彙整旗標。
 struct FlightControlActuatorState
 {
 	FlightControlSurfaceState symmetric_stabilator;
@@ -145,6 +146,7 @@ struct SuspensionWheelData
 	bool weight_on_wheel = false;
 };
 
+/// @brief 起落架行程、轉向、煞車、逐輪懸吊與整體接地狀態。
 struct LandingGearData
 {
 	double position_normalized = 0.0;
@@ -156,8 +158,7 @@ struct LandingGearData
 	std::array<SuspensionWheelData, kFrameSuspensionWheelCount> suspension = {};
 	bool any_weight_on_wheels = false;
 	bool on_ground = false;
-	// The longitudinal flight-control law is selected from the cockpit gear
-	// handle signal, not from delayed physical gear travel.
+	// 起落架手柄位置
 	bool handle_down = false;
 };
 
@@ -226,6 +227,7 @@ enum class AircraftDataId
 	Count
 };
 
+/// @brief 綁定資料型別、儲存槽識別碼與名稱的系統資料鍵。
 template <typename T> struct AircraftDataKey
 {
 	AircraftDataId id;

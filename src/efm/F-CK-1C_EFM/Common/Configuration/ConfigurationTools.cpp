@@ -141,23 +141,24 @@ namespace Tools
 {
 std::filesystem::path resolve_file(const std::filesystem::path& fm_root, const std::filesystem::path& relative_path)
 {
-	const auto requested = fm_root / relative_path; // 組合 FM 根目錄與相對路徑
-	// 檢查輸入是否為絕對路徑
+	const auto requested = fm_root / relative_path; // 請求的設定檔路徑
+
+	// 拒絕絕對設定檔路徑
 	if (relative_path.is_absolute())
 		throw Error("讀取", "設定檔不得使用絕對路徑");
 
-	// 嘗試解析FM根目錄
+	// 解析 FM 根目錄
 	std::error_code error;
 	const auto root = std::filesystem::canonical(fm_root, error);
 	if (error)
 		throw Error("讀取", "無法取得 FM 根目錄：" + error.message());
 
-	// 嘗試解析檔案位置
+	// 解析設定檔的實際位置
 	const auto target = std::filesystem::canonical(requested, error);
 	if (error)
 		throw Error("讀取", "無法取得設定檔：" + error.message());
 
-	// 檢查實際檔案位置是否在 FM 根目錄內
+	// 確認設定檔位於 FM 根目錄內
 	auto root_part = root.begin();
 	auto target_part = target.begin();
 	for (; root_part != root.end(); ++root_part, ++target_part)
@@ -172,11 +173,13 @@ std::string read_file(const std::filesystem::path& file_path)
 	const char* operation;
 	try
 	{
+		// 以二進位方式開啟檔案
 		operation = "開啟設定檔";
 		std::ifstream input;
 		input.exceptions(std::ios::failbit | std::ios::badbit);
 		input.open(file_path, std::ios::binary | std::ios::ate);
 
+		// 量測檔案大小並驗證上限
 		operation = "取得設定檔大小";
 		const std::streamoff size = input.tellg();
 		if (size < 0)
@@ -185,11 +188,12 @@ std::string read_file(const std::filesystem::path& file_path)
 		if (size > maximum_size)
 			throw Error("讀取", "設定檔超過單份 16 MiB 的大小上限");
 
+		// 定位檔案開頭並配置讀取緩衝
 		operation = "定位設定檔開頭";
 		input.seekg(0, std::ios::beg);
-		// 依已開啟串流的大小配置緩衝；少讀由串流例外回報，多讀以剩餘內容判斷。
 		std::string source(static_cast<std::size_t>(size), '\0');
 
+		// 驗證讀取長度與量測值一致
 		operation = "讀取設定檔";
 		input.read(source.data(), static_cast<std::streamsize>(source.size()));
 		if (input.peek() != std::char_traits<char>::eof())
@@ -204,7 +208,7 @@ std::string read_file(const std::filesystem::path& file_path)
 
 JsonDocument parse_jsonc(std::string source_text)
 {
-	// 檢查是否有 NUL 字元
+	// 拒絕原文中的 NUL 位元組
 	const auto nul_offset = source_text.find('\0');
 	if (nul_offset != std::string::npos)
 		throw Error("解析", "原文位元組 " + std::to_string(nul_offset + 1) + " 含 NUL（0x00）；無法完整解析文件");
@@ -214,17 +218,15 @@ JsonDocument parse_jsonc(std::string source_text)
 	auto& document_storage = *json_document.storage_;
 	try
 	{
-		// 轉換
 		document_storage.root_value = nlohmann::json::parse(source_text, nullptr, true, true);
 	}
 	catch (const nlohmann::json::parse_error& error)
 	{
-		// ERROR回報
 		throw Error("解析", error.what());
 	}
 	catch (const nlohmann::json::out_of_range& error)
 	{
-		// 406 表示原文數值溢位；其他解析器例外維持原樣傳遞。
+		// 將原文數值溢位轉成設定解析診斷
 		if (error.id != 406)
 			throw;
 		throw Error("解析", error.what());

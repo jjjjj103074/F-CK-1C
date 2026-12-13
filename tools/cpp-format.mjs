@@ -8,6 +8,7 @@ const require = createRequire(import.meta.url);
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const extensions = new Set(['.c', '.cc', '.cpp', '.cxx', '.h', '.hh', '.hpp', '.hxx', '.inc', '.inl', '.ipp', '.tpp']);
 
+/** 執行外部命令並回傳標準輸出，失敗時保留錯誤訊息 */
 function execute(command, args, options = {}) {
     const result = spawnSync(command, args, {
         encoding: 'utf8',
@@ -21,14 +22,17 @@ function execute(command, args, options = {}) {
     return result.stdout;
 }
 
+/** 在指定工作區執行 Git 命令並回傳標準輸出 */
 function git(root, args) {
     return execute('git', args, { cwd: root });
 }
 
+/** 將 Git 的 NUL 分隔輸出轉為路徑清單 */
 function pathsFromGit(root, args) {
     return git(root, args).split('\0').filter(Boolean);
 }
 
+/** 判斷指定路徑是否為作用範圍內的自有 C++ 原始碼 */
 export function isOwnedCpp(file, roots) {
     return roots.some((root) => file.startsWith(`${root}/`))
         && extensions.has(path.posix.extname(file).toLowerCase())
@@ -37,10 +41,13 @@ export function isOwnedCpp(file, roots) {
         && !/\.g\.[^.]+$/i.test(file);
 }
 
+/** 檢查影響待提交 C++ 的工具版本與排版設定是否有未暫存變更 */
 function assertStagedSettings(root, candidates) {
     const cpp = candidates.filter((file) => file.startsWith('src/efm/')
         && extensions.has(path.posix.extname(file).toLowerCase()));
     if (!cpp.length) return;
+
+    // 蒐集能套用至候選原始碼的排版設定
     const settings = new Set(['package.json', 'package-lock.json']);
     for (const file of cpp) {
         let directory = path.posix.dirname(file);
@@ -52,9 +59,11 @@ function assertStagedSettings(root, candidates) {
             directory = path.posix.dirname(directory);
         }
     }
+
+    // 比對工作區與 Git 暫存區的排版設定
     const dirty = [...new Set([
         ...pathsFromGit(root, ['diff', '--name-only', '-z']),
-        // Include ignored overrides: clang-format can still read those files.
+        // 納入工作區中未追蹤的排版設定
         ...pathsFromGit(root, ['ls-files', '--others', '-z', '--',
             ...[...settings].filter((file) => fs.existsSync(path.join(root, file)))]),
     ])].filter((file) => settings.has(file));
@@ -64,6 +73,7 @@ function assertStagedSettings(root, candidates) {
     }
 }
 
+/** 驗證 clang-format 安裝與執行版本並回傳執行檔路徑 */
 export function formatterPath() {
     const manifest = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
     const expected = manifest.devDependencies['@polycam/clang-tools'];
@@ -77,6 +87,8 @@ export function formatterPath() {
     } catch (error) {
         throw new Error(`C++ formatter is unavailable: ${error.message}\nRun npm ci with optional dependencies enabled.`);
     }
+
+    // 確認實際執行檔符合套件鎖定版本
     const version = execute(executable, ['--version']).trim();
     if (!version.startsWith(`clang-format version ${expected} `) && version !== `clang-format version ${expected}`) {
         throw new Error(`Expected clang-format ${expected}, received: ${version}\nRun npm ci and remove any CLANG_FORMAT_PATH override.`);
@@ -84,7 +96,9 @@ export function formatterPath() {
     return executable;
 }
 
+/** 依命令參數驗證工具、排版或檢查指定工作區，回傳結束碼 */
 export function run(args, root = projectRoot) {
+    // 驗證執行模式與搭配選項
     const valid = new Set(['--setup', '--write', '--check', '--staged', '--all', '--help']);
     if (args.includes('--help')) {
         console.log('cpp-format.mjs --setup | --write [--all] | --check [--staged]');
@@ -103,6 +117,7 @@ export function run(args, root = projectRoot) {
         return 0;
     }
 
+    // 驗證暫存設定與專案排版範圍
     const staged = args.includes('--staged');
     const stagedCandidates = staged
         ? pathsFromGit(root, ['diff', '--no-renames', '--name-only', '-z', '--diff-filter=ACM', '--cached'])
@@ -116,6 +131,7 @@ export function run(args, root = projectRoot) {
         throw new Error('cppFormat.roots must contain repository-relative src/efm directories without a trailing slash.');
     }
 
+    // 列出作用範圍內的候選檔案
     const write = args.includes('--write');
     let candidates;
     const diff = ['diff', '--no-renames', '--name-only', '-z', '--diff-filter=ACM'];
@@ -135,6 +151,8 @@ export function run(args, root = projectRoot) {
         console.log('C++ format: no files in the active scope.');
         return 0;
     }
+
+    // 排版個別檔案並記錄差異
     const executable = formatterPath();
     const mismatches = [];
     let processed = 0;
@@ -147,6 +165,8 @@ export function run(args, root = projectRoot) {
         if (staged && !git(root, ['ls-files', '--stage', '--', file]).startsWith('100')) {
             throw new Error(`Expected a regular staged C++ file: ${file}`);
         }
+
+        // 以原始路徑選用對應的排版規則
         const source = staged ? git(root, ['show', `:${file}`]) : fs.readFileSync(absolute, 'utf8');
         const formatted = execute(executable, [
             '--style=file', '--fallback-style=none', '--Werror', '--fail-on-incomplete-format',
@@ -155,7 +175,8 @@ export function run(args, root = projectRoot) {
         if (source.length && !formatted.length) {
             throw new Error(`Formatter skipped or returned no content for ${file}; the source was preserved. Check .clang-format-ignore.`);
         }
-        // Git normalizes CRLF to LF in the index; compare that stored representation.
+
+        // 以 Git 暫存區的 LF 換行比對排版結果
         const normalized = (text) => staged ? text.replace(/\r\n/g, '\n') : text;
         if (normalized(source) !== normalized(formatted)) {
             mismatches.push(file);
@@ -163,6 +184,8 @@ export function run(args, root = projectRoot) {
         }
         processed += 1;
     }
+
+    // 回報需要排版的檔案與結束碼
     for (const file of mismatches) console.log(`${write ? 'Formatted' : 'Needs formatting'}: ${file}`);
     console.log(`C++ format: ${processed} checked, ${mismatches.length} ${write ? 'updated' : 'need formatting'}.`);
     if (!write && mismatches.length) {

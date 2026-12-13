@@ -4,9 +4,7 @@ local sensor_data = get_base_data()
 dofile(LockOn_Options.script_path .. "command_defs.lua")
 dofile(LockOn_Options.script_path .. "generated/CockpitParams.g.lua")
 
--- Project-defined 64 Hz: no confirmed F-CK-1C heading-reference sampling
--- rate is public. This keeps the DCS-only magnetic observation aligned with
--- the current FCC reference rate until an aircraft source is available.
+-- DCS 磁航向觀測與 FCC 參考頻率採相同取樣率
 local HEADING_OBSERVATION_RATE_HZ = 64
 local update_rate = 1.0 / HEADING_OBSERVATION_RATE_HZ
 make_default_activity(update_rate)
@@ -76,12 +74,16 @@ for i = 1, hmcs_slot_count do
     hmcs_heading_slot_label[i] = get_param_handle("HMCS_HDG_SLOT_LABEL_" .. tostring(i))
 end
 
+-- 讀取共享武器主開關模式
+-- 超出模式範圍時回傳本裝置狀態
 local function shared_master_mode()
     local value = hmcs_master_mode:get()
     if value >= MASTER_OFF - 0.1 and value <= MASTER_ON + 0.1 then return value end
     return master_mode
 end
 
+-- 回傳共享火控模式編碼
+-- 超出模式範圍時依本裝置狀態判定
 local function shared_fc_mode()
     local value = hmcs_fc_mode:get()
     if value >= -0.1 and value <= 2.1 then return math.floor(value + 0.5) end
@@ -89,6 +91,8 @@ local function shared_fc_mode()
     return 0
 end
 
+-- 按方法名稱讀取 DCS 感測值
+-- 沒有有效數值時回傳指定預設值
 local function safe_sensor_call(method_name, default_value)
     local method = sensor_data and sensor_data[method_name]
     if type(method) ~= "function" then return default_value end
@@ -99,6 +103,8 @@ local function safe_sensor_call(method_name, default_value)
     return default_value
 end
 
+-- 依名稱與參數呼叫 DCS 全域函式
+-- 回傳數值是否可用及其數值
 local function try_global_number_call(function_name, ...)
     local fn = _G[function_name]
     if type(fn) ~= "function" then return false, nil end
@@ -109,12 +115,15 @@ local function try_global_number_call(function_name, ...)
     return false, nil
 end
 
+-- 依模型參數編號取得目前數值
+-- 讀取失敗時回傳指定預設值
 local function read_draw_argument(argument_number, default_value)
     local ok, value = try_global_number_call("get_aircraft_draw_argument_value", argument_number)
     if ok then return value end
     return default_value
 end
 
+-- 將模型內的頭盔與顯示模式設定發布給 HMCS
 local function update_display_mode_params()
     local helmet_arg = read_draw_argument(HMCS_ARG_DEVICE, 0.0)
     local display_mode_arg = read_draw_argument(HMCS_ARG_DISPLAY_MODE, 0.0)
@@ -127,6 +136,8 @@ local function update_display_mode_params()
     hmcs_display_mode:set(display_mode_value)
 end
 
+-- 按方法名稱讀取 DCS 感測器
+-- 回傳數值是否可用及其數值
 local function try_sensor_call(method_name)
     local method = sensor_data and sensor_data[method_name]
     if type(method) ~= "function" then return false, nil end
@@ -137,17 +148,21 @@ local function try_sensor_call(method_name)
     return false, nil
 end
 
+-- 將弧度航向換算到一圈內
 local function normalize_heading_rad(heading_rad)
     local normalized = heading_rad % (2.0 * math.pi)
     if normalized < 0.0 then normalized = normalized + 2.0 * math.pi end
     return normalized
 end
 
+-- 回傳校正後的磁航向弧度並發布可用狀態
+-- 感測值不可用時回傳 nil
 local function read_magnetic_heading()
     local available, heading_rad = try_sensor_call("getMagneticHeading")
     magnetic_heading_available:set(available and 1 or 0)
     if not available then return nil end
 
+    -- 套用航向偏差並發布校正值
     local normalized = normalize_heading_rad(
         heading_rad + math.rad(hmcs_heading_bias_deg)
     )
@@ -155,6 +170,7 @@ local function read_magnetic_heading()
     return normalized
 end
 
+-- 發布壓力高度可用性，可用時發布及回傳高度（m），否則回傳 nil
 local function read_pressure_altitude()
     local available, altitude_m = try_sensor_call("getBarometricAltitude")
     pressure_altitude_available:set(available and 1 or 0)
@@ -164,6 +180,8 @@ local function read_pressure_altitude()
     return altitude_m
 end
 
+-- 將航向角度換成每 30 度一個數字的顯示編碼
+-- 無標籤時回傳零
 local function heading_label_code(heading_deg)
     local normalized = heading_deg % 360
     if normalized % 30 ~= 0 then return 0 end
@@ -181,6 +199,7 @@ local function heading_label_code(heading_deg)
     return 12
 end
 
+-- 依航向角度回傳航向尺刻線大小編碼
 local function heading_tick_code(heading_deg)
     local normalized = heading_deg % 360
     if normalized % 90 == 0 then return 3 end
@@ -188,12 +207,17 @@ local function heading_tick_code(heading_deg)
     return 1
 end
 
+-- 依目前航向度數發布滑動位移與各槽刻線及標籤
 local function update_heading_slots(current_heading_deg)
+
+    -- 找出航向所在的 15 度區間
     local base_heading = math.floor(current_heading_deg / 15.0) * 15.0
     local minor_deg = current_heading_deg - base_heading
 
+    -- 設定刻度之間的連續位移
     hmcs_hdg_minor_offset:set(-(minor_deg / 15.0) * hmcs_slot_spacing)
 
+    -- 編排以目前航向為中心的刻線與標籤
     local center_index = math.floor(hmcs_slot_count / 2)
     for i = 1, hmcs_slot_count do
         local offset_index = i - center_index - 1
@@ -203,6 +227,8 @@ local function update_heading_slots(current_heading_deg)
     end
 end
 
+-- 回傳 DCS 回報的可用機砲彈數
+-- 無法讀取時回傳負一
 local function safe_gun_quantity()
     local candidates = {
         "getGunAmmoCount",
@@ -218,6 +244,7 @@ local function safe_gun_quantity()
     return -1.0
 end
 
+-- 依武器主開關 火控模式與尋標器狀態決定顯示類別與數量
 local function resolve_weapon_display(display_master_mode, display_fc_mode)
     local gun_quantity_live = safe_gun_quantity()
     local gun_firing = hmcs_gun_firing:get() > 0.5 or hmcs_trigger_down
@@ -229,12 +256,14 @@ local function resolve_weapon_display(display_master_mode, display_fc_mode)
     local aim9_status = math.floor((aim9_missile_status:get() or 0) + 0.5)
     local aim9_quantity = math.max(0, math.floor((aim9_missile_count:get() or 0) + 0.5))
 
+    -- 同步感測器彈數或估算射擊消耗
     if gun_quantity_live >= 0.0 then
         hmcs_gun_qty_sim = gun_quantity_live
     elseif gun_firing and display_master_mode >= MASTER_ON - 0.1 and hmcs_gun_qty_sim > 0.0 then
         hmcs_gun_qty_sim = math.max(0.0, hmcs_gun_qty_sim - hmcs_gun_rounds_per_second * update_rate)
     end
 
+    -- 依火控與武器狀態選擇飛彈或機砲顯示
     if display_fc_mode == 1 or display_fc_mode == 2 or aim9_uncage_active or aim9_contact_active or aim9_lock_active or aim9_status > 0 then
         display_weapon_class = WEAPON_AAM
         if aim9_quantity >= 0 then
@@ -253,7 +282,10 @@ local function resolve_weapon_display(display_master_mode, display_fc_mode)
     return display_weapon_class, display_weapon_quantity
 end
 
+-- 將飛行感測與武器狀態轉成 HMCS 顯示參數
 local function push_params()
+
+    -- 取得飛行感測值與武器顯示狀態
     local ias_mps = safe_sensor_call("getIndicatedAirSpeed", 0.0)
     local baro_alt_m = read_pressure_altitude()
     local heading_rad = read_magnetic_heading()
@@ -262,13 +294,19 @@ local function push_params()
     local display_weapon_class, display_weapon_quantity = resolve_weapon_display(display_master_mode, display_fc_mode)
 
     update_display_mode_params()
+
+    -- 將速度和高度換算成座艙顯示單位
     hmcs_ias_kts:set(math.max(0.0, ias_mps * 1.943844))
     if baro_alt_m ~= nil then
         hmcs_alt_ft:set(math.max(0.0, baro_alt_m * 3.28084))
     end
     if heading_rad ~= nil then hmcs_hdg_deg:set(math.deg(heading_rad)) end
+
+    -- 發布武器類別與數量
     hmcs_weapon_class:set(display_weapon_class)
     hmcs_weapon_qty:set(display_weapon_quantity)
+
+    -- 更新航向尺
     if heading_rad ~= nil then update_heading_slots(math.deg(heading_rad)) end
 end
 
@@ -282,11 +320,15 @@ dev:listen_command(CMD_TRIGGER_SECOND_STAGE)
 dev:listen_command(CMD_MISSILE_UNCAGE)
 dev:listen_command(CMD_WEAPON_RELEASE)
 
+-- 發布初始的 HMCS 顯示參數
 function post_initialize()
     push_params()
 end
 
+-- 以座艙命令與按鍵值更新火控狀態及 HMCS 顯示
 function SetCommand(command, value)
+
+    -- 追蹤扳機按下與釋放
     if command == CMD_TRIGGER_SECOND_STAGE then
         hmcs_trigger_down = value > 0.5
         push_params()
@@ -295,6 +337,7 @@ function SetCommand(command, value)
 
     if value <= 0.5 then return end
 
+    -- 啟用武器主開關並恢復預設武器顯示
     if command == CMD_MASTER_ARM_ON then
         master_mode = MASTER_ON
         weapon_class = WEAPON_GUN
@@ -304,6 +347,7 @@ function SetCommand(command, value)
         return
     end
 
+    -- 解除武器主開關並恢復預設武器顯示
     if command == CMD_MASTER_ARM_OFF then
         master_mode = MASTER_OFF
         weapon_class = WEAPON_GUN
@@ -313,6 +357,7 @@ function SetCommand(command, value)
         return
     end
 
+    -- 切換到模擬武器模式並恢復預設武器顯示
     if command == CMD_MASTER_ARM_SIM then
         master_mode = MASTER_SIM
         weapon_class = WEAPON_GUN
@@ -322,6 +367,7 @@ function SetCommand(command, value)
         return
     end
 
+    -- 恢復導航模式的預設武器顯示
     if command == CMD_NAV_MODE then
         weapon_class = WEAPON_GUN
         weapon_quantity = GUN_DEFAULT_QUANTITY
@@ -330,6 +376,7 @@ function SetCommand(command, value)
         return
     end
 
+    -- 切換到近戰飛彈顯示
     if command == CMD_DOGFIGHT_SWITCH then
         master_mode = MASTER_ON
         weapon_class = WEAPON_AAM
@@ -339,6 +386,7 @@ function SetCommand(command, value)
         return
     end
 
+    -- 切換到飛彈超控顯示
     if command == CMD_MISSILE_OVERRIDE then
         master_mode = MASTER_ON
         weapon_class = WEAPON_AAM
@@ -348,6 +396,7 @@ function SetCommand(command, value)
         return
     end
 
+    -- 在解除限位或發射指令時顯示空對空飛彈
     if command == CMD_MISSILE_UNCAGE or command == CMD_WEAPON_RELEASE then
         if value > 0.5 then
             weapon_class = WEAPON_AAM
@@ -358,6 +407,7 @@ function SetCommand(command, value)
     end
 end
 
+-- 定期同步 HMCS 顯示參數
 function update()
     push_params()
 end

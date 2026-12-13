@@ -1,3 +1,4 @@
+# 以暫存 C++ 檔案驗證 EFM 架構檢查器的依賴及路徑規則
 param()
 
 $ErrorActionPreference = 'Stop'
@@ -10,6 +11,7 @@ $temporaryRoot = [IO.Path]::GetFullPath(
 $moduleRoot = Join-Path $temporaryRoot 'F-CK-1C_EFM'
 $utf8 = [Text.UTF8Encoding]::new($false)
 
+# 將測試內容寫入模組根目錄下的指定相對路徑
 function Write-Fixture {
     param(
         [string]$RelativePath,
@@ -21,16 +23,19 @@ function Write-Fixture {
     [IO.File]::WriteAllText($path, $Content, $utf8)
 }
 
+# 刪除模組根目錄下指定相對路徑的測試檔案
 function Remove-Fixture {
     param([string]$RelativePath)
 
     Remove-Item -LiteralPath (Join-Path $moduleRoot $RelativePath) -Force
 }
 
+# 對暫存模組執行 EFM 架構檢查
 function Invoke-Checker {
     & $checker -ModuleRoot $moduleRoot | Out-Null
 }
 
+# 建立違規檔案並核對檢查錯誤，結束時刪除檔案
 function Assert-Rejected {
     param(
         [scriptblock]$Arrange,
@@ -53,6 +58,7 @@ function Assert-Rejected {
     }
 }
 
+# 以違規內容替換測試檔案並核對檢查錯誤，結束時還原內容
 function Assert-RejectedReplacement {
     param(
         [string]$FixturePath,
@@ -78,6 +84,7 @@ function Assert-RejectedReplacement {
 }
 
 try {
+    # 建立可通過檢查的模組分層與依賴
     Write-Fixture 'Core\Fck1cEfm.h' "#pragma once`r`n"
     Write-Fixture 'Core\Fck1cEfm.cpp' "#include `"Fck1cEfm.h`"`r`n"
     Write-Fixture 'Core\Systems\Alpha\Alpha.h' "#pragma once`r`n"
@@ -169,11 +176,13 @@ try {
         'Core\Simulation\Models\Lift\Invalid.cpp'
 
     Assert-Rejected {
+        # 驗證共用層不得相依於核心
         Write-Fixture 'Common\Invalid.cpp' `
             "#include `"../Core/Systems/Alpha/Alpha.h`"`r`n"
     } 'Common boundary violation' 'Common\Invalid.cpp'
 
     Assert-Rejected {
+        # 驗證核心根目錄的檔案限制
         Write-Fixture 'Core\Extra.h' "#pragma once`r`n"
     } 'Core root source is not an entry facade' 'Core\Extra.h'
 
@@ -187,6 +196,7 @@ try {
     } 'Cross-System dependency' 'Core\Systems\Alpha\Invalid.hpp'
 
     Assert-Rejected {
+        # 驗證禁止的模組路徑遭拒
         Write-Fixture 'Data\OldConfig.h' "#pragma once`r`n"
     } 'Legacy production path' 'Data\OldConfig.h'
 

@@ -9,8 +9,11 @@ namespace Systems
 {
 void AirframeStructure::setup(SystemSetup& setup)
 {
+	// 設定結構狀態的發布頻率與初值
 	setup.update_rate_hz(kProjectDefinedFallbackUpdateRateHz);
 	setup.publish(AircraftDataKeys::kAirframeIntegrity, integrity_);
+
+	// 登錄機翼與尾翼的損傷處理
 	setup.register_damage_handler(DamageArea::LeftWing,
 	                              [this](const SystemActionContext&, const DamageEvent& event)
 	                              {
@@ -26,6 +29,8 @@ void AirframeStructure::setup(SystemSetup& setup)
 	                              {
 		                              apply_damage(event);
 	                              });
+
+	// 登錄整機修復處理
 	setup.register_repair_handler(
 	    [this](const SystemActionContext&, const RepairEvent& event)
 	    {
@@ -42,6 +47,7 @@ void AirframeStructure::step(const SystemStepContext& context, const AircraftDat
 
 void AirframeStructure::apply_damage(const DamageEvent& event)
 {
+	// 依損傷區域更新對應段的完整度
 	switch (event.area)
 	{
 	case DamageArea::LeftWing:
@@ -56,15 +62,20 @@ void AirframeStructure::apply_damage(const DamageEvent& event)
 	default:
 		return;
 	}
+
+	// 更新各區完整度的合併輸出
 	refresh_integrity();
 }
 
 void AirframeStructure::repair(const RepairEvent& event)
 {
 	(void)event;
+	// 恢復機翼與尾翼各段的完整度
 	left_wing_.reset();
 	right_wing_.reset();
 	tail_.reset();
+
+	// 同步修復後的完整度輸出
 	refresh_integrity();
 }
 

@@ -3,6 +3,7 @@ dofile(LockOn_Options.common_script_path .. "devices_defs.lua")
 indicator_type = indicator_types.COLLIMATOR
 purposes = { render_purpose.GENERAL, render_purpose.HUD_ONLY_VIEW }
 
+-- VR HMCS 頁面由裁切基底及投影符號組成
 id_Page = {
     MAIN = 0,
 }

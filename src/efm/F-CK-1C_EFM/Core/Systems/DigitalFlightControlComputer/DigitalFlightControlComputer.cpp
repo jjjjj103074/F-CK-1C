@@ -34,13 +34,16 @@ bool DigitalFlightControlComputer::powered() const noexcept
 
 void DigitalFlightControlComputer::setup(SystemSetup& setup)
 {
-	// Pipeline 依 DFLCC 的外層頻率呼叫 step；內部任務的 Hz 由 Executive 集中設定。
+	// 登記 Pipeline 呼叫此系統的頻率
 	setup.update_rate_hz(kF16XlDflcsReferenceUpdateRateHz);
+
+	// 宣告飛控輸入依賴
 	setup.read(AircraftDataKeys::kFlightControlObservation);
 	setup.read(AircraftDataKeys::kPilotControlSignal);
 	setup.read(AircraftDataKeys::kLandingGearData);
 	setup.read(AircraftDataKeys::kFlightControlActuatorState);
 
+	// 宣告舵面需求與狀態快照的初值
 	setup.publish(AircraftDataKeys::kFlightControlActuatorCommand, input_output_data_.output.actuator_command);
 	setup.publish(AircraftDataKeys::kAutomaticFlightControlSnapshot, system_status_tables_.automatic_flight_control);
 	setup.publish(AircraftDataKeys::kDigitalFlightControlComputerSnapshot,
@@ -53,12 +56,17 @@ void DigitalFlightControlComputer::step(const SystemStepContext& context,
 {
 	if (!powered_)
 	{
-		// 未發布新資料時 Pipeline 保留上次輸出；斷電訊號有效性尚未實作。
+		// 跳過更新，由 Pipeline 保留已發布的輸出
 		return;
 	}
 
+	// 擷取飛控輸入快照
 	read_inputs(aircraft);
+
+	// 使用同一份輸入快照補跑所有到期任務
 	executive_.step(context.scheduled_time);
+
+	// 發布舵面需求與狀態快照
 	publish_outputs(result);
 }
 
@@ -72,7 +80,6 @@ void DigitalFlightControlComputer::read_inputs(const AircraftDataView& aircraft)
 
 void DigitalFlightControlComputer::publish_outputs(SystemResult& result) const
 {
-	// 舵面需求由 ControlLaws 更新；完整狀態計算尚未實作。
 	result.publish(AircraftDataKeys::kFlightControlActuatorCommand, input_output_data_.output.actuator_command);
 	result.publish(AircraftDataKeys::kAutomaticFlightControlSnapshot, system_status_tables_.automatic_flight_control);
 	result.publish(AircraftDataKeys::kDigitalFlightControlComputerSnapshot,

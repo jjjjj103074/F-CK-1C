@@ -1,8 +1,9 @@
 @echo off
-rem Simple installer: copies current mod folder to Saved Games\DCS\Mods\aircraft\F-CK-1C
-rem Usage: install.bat [SavedGamesRoot]
+rem 將同目錄的模組執行檔案安裝至指定的 DCS 使用者資料目錄
+rem 使用方式 install.bat [DCS 使用者資料目錄]
 setlocal
 
+rem 取得模組來源及安裝路徑
 set MOD_NAME=F-CK-1C
 set SRC=%~dp0
 if "%SRC:~-1%"=="\" set SRC=%SRC:~0,-1%
@@ -17,13 +18,13 @@ set DST=%TARGET_ROOT%\Mods\aircraft\%MOD_NAME%
 
 if not exist "%TARGET_ROOT%\Mods\aircraft" mkdir "%TARGET_ROOT%\Mods\aircraft"
 
-rem Remove existing installation (if any) to ensure a clean full replace
+rem 移除原有的模組目錄
 if exist "%DST%" (
   echo Removing existing installation at "%DST%" ...
   rmdir /S /Q "%DST%"
 )
 
-rem Ensure destination folder exists then copy only DCS runtime files.
+rem 建立安裝目錄並複製執行檔案
 mkdir "%DST%" >nul 2>&1
 
 call :CopyRequiredFile "entry.lua" || goto copy_failed
@@ -55,6 +56,7 @@ pause
 exit /b 1
 
 :CopyRequiredFile
+rem 複製指定檔案至安裝目錄並回傳複製結果
 if not exist "%SRC%\%~1" (
   echo Missing required file: %~1
   exit /b 1
@@ -63,11 +65,13 @@ copy /Y "%SRC%\%~1" "%DST%\" >nul
 exit /b %ERRORLEVEL%
 
 :CopyOptionalFile
+rem 檔案存在時複製至安裝目錄並回傳結果
 if not exist "%SRC%\%~1" exit /b 0
 copy /Y "%SRC%\%~1" "%DST%\" >nul
 exit /b %ERRORLEVEL%
 
 :CopyRequiredDir
+rem 遞迴複製指定目錄並回傳複製結果
 if not exist "%SRC%\%~1" (
   echo Missing required directory: %~1
   exit /b 1
@@ -76,6 +80,7 @@ xcopy "%SRC%\%~1" "%DST%\%~1\" /E /I /Y >nul
 exit /b %ERRORLEVEL%
 
 :CopyOptionalDir
+rem 目錄存在時遞迴複製並回傳結果
 if not exist "%SRC%\%~1" exit /b 0
 xcopy "%SRC%\%~1" "%DST%\%~1\" /E /I /Y >nul
 exit /b %ERRORLEVEL%

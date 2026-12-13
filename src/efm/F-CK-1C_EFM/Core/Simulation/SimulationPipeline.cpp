@@ -26,13 +26,16 @@ namespace
 class FrameAccumulator final
 {
 public:
+	/// @brief 以指定機體軸質心建立合力與合力矩累加器。
 	explicit FrameAccumulator(const Common::Vec3& center_of_mass)
 	{
 		output_.center_of_mass_body_m = center_of_mass;
 	}
 
+	/// @brief 將指定效應序列的力與力矩加入累加器。
 	void apply(const std::vector<ModelEffect>& effects)
 	{
+		// 依序累加力與力矩
 		for (const ModelEffect& effect : effects)
 		{
 			if (effect.type == ModelEffectType::LocalForce)
@@ -47,6 +50,7 @@ public:
 		}
 	}
 
+	/// @brief 回傳合力、合力矩與質心輸出的唯讀參考。
 	const ForceMomentOutput& output() const
 	{
 		return output_;
@@ -59,6 +63,7 @@ private:
 
 struct SimulationPipeline::Implementation
 {
+	/// @brief 接管輸入的模型集合並確認四個模型皆存在。
 	explicit Implementation(SimulationModels models)
 	    : aerodynamics(std::move(models.aerodynamics)),
 	      propulsion(std::move(models.propulsion)),
@@ -71,15 +76,23 @@ struct SimulationPipeline::Implementation
 		}
 	}
 
+	/// @brief 從幀輸入組合氣動模型需要的飛機、舵面、起落架與機身資料。
 	AerodynamicsModelInput make_aerodynamics_input(const SimulationFrameInput& input) const;
+	/// @brief 從幀輸入組合引擎、飛機與推進測試資料。
 	PropulsionModelInput make_propulsion_input(const SimulationFrameInput& input) const;
+	/// @brief 由幀輸入與左右引擎推力結果組合地面交互模型輸入。
 	GroundInteractionModelInput make_ground_input(const SimulationFrameInput& input,
 	                                              const PropulsionResult& propulsion_result) const;
+	/// @brief 由幀輸入執行氣動模型並回傳其結果參考。
 	const AerodynamicsResult& step_aerodynamics(const SimulationFrameInput& input);
+	/// @brief 由幀輸入執行推進模型並回傳其結果參考。
 	const PropulsionResult& step_propulsion(const SimulationFrameInput& input);
+	/// @brief 由幀輸入與推進結果執行地面交互模型並回傳其結果參考。
 	const GroundInteractionResult& step_ground_interaction(const SimulationFrameInput& input,
 	                                                       const PropulsionResult& propulsion_result);
+	/// @brief 依幀輸入中的燃油資料執行質量模型並回傳差值結果參考。
 	const MassDeltaResult& step_mass_properties(const SimulationFrameInput& input);
+	/// @brief 執行本幀模型、按固定順序累加效應，回傳內部模擬結果參考。
 	const SimulationResult& step(const SimulationFrameInput& input);
 
 	std::unique_ptr<AerodynamicsModel> aerodynamics;
@@ -163,18 +176,20 @@ const MassDeltaResult& SimulationPipeline::Implementation::step_mass_properties(
 
 const SimulationResult& SimulationPipeline::Implementation::step(const SimulationFrameInput& input)
 {
+	// 執行氣動、推進、地面交互與質量模型
 	const AerodynamicsResult& aerodynamics_result = step_aerodynamics(input);
 	const PropulsionResult& propulsion_result = step_propulsion(input);
 	const GroundInteractionResult& ground_result = step_ground_interaction(input, propulsion_result);
 	const MassDeltaResult& mass_result = step_mass_properties(input);
 
+	// 固定效應累加順序，使浮點結果一致
 	FrameAccumulator accumulator(input.observation.center_of_mass_body_m);
-	// Preserve the established accumulation order so the refactor does not
-	// change floating-point results while model execution remains fixed above.
 	accumulator.apply(aerodynamics_result.primary_effects);
 	accumulator.apply(propulsion_result.effects);
 	accumulator.apply(aerodynamics_result.supplemental_effects);
 	accumulator.apply(ground_result.effects);
+
+	// 組合本幀模擬結果
 	current_result.force_moment = accumulator.output();
 	current_result.thrust_force_n = { propulsion_result.left_thrust_force_n, propulsion_result.right_thrust_force_n };
 	current_result.mass_effect = mass_result;

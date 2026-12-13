@@ -2,8 +2,7 @@
 
 namespace Core::Systems::Dflcc
 {
-/// @brief AMUX 處理器的資料分區。
-/// 尚未實作：AMUX 資料格式、傳輸內容與處理結果。
+/// @brief AMUX 處理器綁定的資料分區，目前為空。
 struct AmuxData
 {
 };

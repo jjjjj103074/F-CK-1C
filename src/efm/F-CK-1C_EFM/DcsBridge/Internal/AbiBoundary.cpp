@@ -19,6 +19,7 @@ struct AbiErrorOutput
 	const char* callback;
 };
 
+/// @brief 將核心錯誤的責任單位類型轉成日誌識別字。
 const char* owner_type_name(Core::ExecutionOwnerType owner_type)
 {
 	switch (owner_type)
@@ -31,6 +32,7 @@ const char* owner_type_name(Core::ExecutionOwnerType owner_type)
 	return "unknown";
 }
 
+/// @brief 將回呼名稱與例外原因寫入診斷緩衝區。
 void format_standard_exception(const AbiErrorOutput& output, const char* reason) noexcept
 {
 	std::snprintf(output.data,
@@ -40,6 +42,7 @@ void format_standard_exception(const AbiErrorOutput& output, const char* reason)
 	              reason);
 }
 
+/// @brief 將核心錯誤的責任單位、操作與原因寫入診斷緩衝區。
 void format_execution_error(const AbiErrorOutput& output, const Core::ExecutionError& error) noexcept
 {
 	const Core::ExecutionErrorDetails& details = error.details();
@@ -54,6 +57,7 @@ void format_execution_error(const AbiErrorOutput& output, const Core::ExecutionE
 	              details.reason.c_str());
 }
 
+/// @brief 依例外種類將錯誤資訊寫入診斷緩衝區。
 void format_exception(const AbiErrorOutput& output, const std::exception_ptr& exception) noexcept
 {
 	if (!exception)
@@ -79,6 +83,7 @@ void format_exception(const AbiErrorOutput& output, const std::exception_ptr& ex
 	}
 }
 
+/// @brief 將 EFM 錯誤訊息寫到 Windows 除錯輸出。
 void write_debug_output(const char* message) noexcept
 {
 	OutputDebugStringA("[F-CK-1C EFM] ");
@@ -96,6 +101,7 @@ void report_abi_exception(const char* callback, const std::exception_ptr& except
 	char message[kAbiErrorMessageCapacity];
 	format_exception({ message, sizeof(message), callback }, exception);
 
+	// 嘗試寫入事件日誌
 	if (event_log != nullptr)
 	{
 		try
@@ -109,6 +115,8 @@ void report_abi_exception(const char* callback, const std::exception_ptr& except
 		{
 		}
 	}
+
+	// 日誌無法使用時回報到除錯輸出
 	write_debug_output(message);
 }
 }

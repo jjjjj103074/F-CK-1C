@@ -11,6 +11,7 @@ namespace
 {
 constexpr std::uint64_t kNanosecondsPerSecond = 1'000'000'000ULL;
 
+/// @brief 判斷字串是否為空或全由空白字元組成。
 bool is_blank(const std::string& value)
 {
 	return value.empty() || std::all_of(value.begin(),
@@ -21,6 +22,7 @@ bool is_blank(const std::string& value)
 	                                    });
 }
 
+/// @brief 比較兩份通道定義中所有會跨飛行保留的欄位。
 bool descriptor_matches(const Core::DebugTelemetryChannelDescriptor& left,
                         const Core::DebugTelemetryChannelDescriptor& right)
 {
@@ -28,6 +30,7 @@ bool descriptor_matches(const Core::DebugTelemetryChannelDescriptor& left,
 	       left.unit == right.unit && left.description == right.description;
 }
 
+/// @brief 取得遙測值的類型標記，遇到不支援的值時拋出例外。
 Core::DebugTelemetryValueType value_type(const Core::DebugTelemetryValue& value)
 {
 	if (std::holds_alternative<double>(value))
@@ -41,6 +44,7 @@ Core::DebugTelemetryValueType value_type(const Core::DebugTelemetryValue& value)
 	throw std::logic_error("Unknown debug telemetry value type.");
 }
 
+/// @brief 確認通道名稱與顯示標籤均有非空白字元。
 void validate_descriptor(const Core::DebugTelemetryChannelDescriptor& descriptor)
 {
 	if (is_blank(descriptor.name) || is_blank(descriptor.label))
@@ -57,6 +61,7 @@ namespace Internal
 void DebugTelemetryHub::begin_flight()
 {
 	std::lock_guard<std::mutex> lock(mutex_);
+	// 保留通道定義並清空飛行資料
 	declared_this_flight_.assign(channels_.size(), false);
 	latest_values_.assign(channels_.size(), std::nullopt);
 	sampled_values_.assign(channels_.size(), std::nullopt);
@@ -64,9 +69,13 @@ void DebugTelemetryHub::begin_flight()
 	last_publish_time_.reset();
 	last_sample_request_.reset();
 	next_sample_sequence_ = 0;
+
+	// 重設飛行內的錯誤計數與訊息
 	flight_failure_count_ = 0;
 	publication_failed_ = false;
 	failure_message_[0] = '\0';
+
+	// 開放本次飛行宣告通道
 	flight_active_ = true;
 	schema_sealed_ = false;
 }
@@ -78,11 +87,15 @@ void DebugTelemetryHub::seal_schema()
 	{
 		throw std::logic_error("Debug telemetry schema cannot be sealed now.");
 	}
+
+	// 確認本次飛行重新宣告了所有鎖定通道
 	if (schema_locked_ &&
 	    std::find(declared_this_flight_.begin(), declared_this_flight_.end(), false) != declared_this_flight_.end())
 	{
 		throw std::logic_error("Debug telemetry schema omitted a previously declared channel.");
 	}
+
+	// 鎖定通道表並開放取樣
 	schema_locked_ = true;
 	schema_sealed_ = true;
 }
@@ -107,6 +120,8 @@ Core::DebugTelemetryChannelId DebugTelemetryHub::declare_channel_impl(Core::Debu
 	{
 		throw std::logic_error("Debug telemetry channels must be declared during flight setup.");
 	}
+
+	// 驗證通道定義並以名稱查詢既有通道
 	validate_descriptor(descriptor);
 	const auto existing = std::find_if(channels_.begin(),
 	                                   channels_.end(),
@@ -114,6 +129,8 @@ Core::DebugTelemetryChannelId DebugTelemetryHub::declare_channel_impl(Core::Debu
 	                                   {
 		                                   return channel.name == descriptor.name;
 	                                   });
+
+	// 分配新識別碼或沿用已鎖定識別碼
 	if (existing == channels_.end())
 	{
 		return declare_new_channel(std::move(descriptor));
@@ -131,6 +148,8 @@ Core::DebugTelemetryChannelId DebugTelemetryHub::declare_new_channel(Core::Debug
 	{
 		throw std::overflow_error("Debug telemetry channel ID range was exhausted.");
 	}
+
+	// 以通道位置建立識別碼及對應儲存格
 	const auto id = static_cast<Core::DebugTelemetryChannelId>(channels_.size());
 	channels_.push_back(std::move(descriptor));
 	declared_this_flight_.push_back(true);
@@ -161,6 +180,8 @@ void DebugTelemetryHub::publish_impl(Core::DebugTelemetryChannelId id,
 {
 	std::lock_guard<std::mutex> lock(mutex_);
 	validate_publish(id, time, value);
+
+	// 更新即時值與待取樣佇列
 	latest_values_[id] = value;
 	updates_.push_back({ id, time, std::move(value) });
 	last_publish_time_ = time;
@@ -220,10 +241,13 @@ std::vector<Core::DebugTelemetrySample> DebugTelemetryHub::sample_through(Core::
 	{
 		throw std::logic_error("Debug telemetry sample target time must be monotonic.");
 	}
+
+	// 產生截至目標時間的固定間隔樣本
 	std::vector<Core::DebugTelemetrySample> result;
 	while (sample_time(next_sample_sequence_) <= target_time)
 	{
 		const Core::DebugSimulationTime time = sample_time(next_sample_sequence_);
+		// 樣本使用當下各通道最近一次的更新
 		apply_updates_through(time);
 		result.push_back({ next_sample_sequence_, time, sampled_values_ });
 		++next_sample_sequence_;
@@ -244,6 +268,7 @@ void DebugTelemetryHub::apply_updates_through(Core::DebugSimulationTime sample_t
 
 Core::DebugSimulationTime DebugTelemetryHub::sample_time(std::uint64_t sequence)
 {
+	// 檢查整秒部分是否超出奈秒範圍
 	const std::uint64_t seconds = sequence / kDebugCsvSampleRateHz;
 	const std::uint64_t remainder = sequence % kDebugCsvSampleRateHz;
 	constexpr auto maximum = static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)());
@@ -251,6 +276,8 @@ Core::DebugSimulationTime DebugTelemetryHub::sample_time(std::uint64_t sequence)
 	{
 		throw std::overflow_error("Debug telemetry sample time exceeded its range.");
 	}
+
+	// 整秒與其餘樣本的奈秒值
 	const std::uint64_t whole_nanoseconds = seconds * kNanosecondsPerSecond;
 	const std::uint64_t partial_nanoseconds = (remainder * kNanosecondsPerSecond) / kDebugCsvSampleRateHz;
 	if (partial_nanoseconds > maximum - whole_nanoseconds)
@@ -269,6 +296,8 @@ void DebugTelemetryHub::report_publish_failure_impl(const Core::DebugTelemetryPu
 		++flight_failure_count_;
 		if (publication_failed_)
 			return;
+
+		// 只保留同一飛行的第一筆失敗資訊
 		++failure_sequence_;
 		failure_channel_id_ = failure.channel_id;
 		failure_time_ = failure.simulation_time;

@@ -22,6 +22,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # 驗證可用於壓縮檔名的版本字元
       - name: Validate version
         shell: pwsh
         env:
@@ -37,6 +38,7 @@ jobs:
           PACKAGE_VERSION: ${{ inputs.version }}
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\package_release.ps1 -Version $env:PACKAGE_VERSION
 
+      # 提供壓縮檔與 SHA-256 檔下載
       - name: Upload package artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

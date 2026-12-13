@@ -4,6 +4,7 @@ indicator_type = indicator_types.COMMON
 purposes = { render_purpose.SCREENSPACE_INSIDE_COCKPIT, render_purpose.HUD_ONLY_VIEW }
 screenspace_scale = 4
 
+-- 座艙平面 HMCS 的初始頁面配置
 id_Page = {
     MAIN = 0,
 }

@@ -1,6 +1,7 @@
 const { definePrompt } = require("czg");
 
 module.exports = definePrompt({
+    // 提交類型與範圍須和 commitlint 規則一致
     types: [
         { value: "feat", name: "feat:     New feature or capability" },
         { value: "fix", name: "fix:      Bug fix" },
@@ -16,6 +17,8 @@ module.exports = definePrompt({
         { value: "tooling", name: "tooling:  Git hooks, commitlint, GitHub Actions, repo tools" },
         { value: "docs", name: "docs:     README, CONTRIBUTING, docs" },
     ],
+
+    // 提交欄位的搜尋與必填條件
     typesSearchValue: true,
     scopesSearchValue: true,
     allowCustomScopes: false,

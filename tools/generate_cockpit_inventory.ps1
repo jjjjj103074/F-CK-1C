@@ -1,3 +1,4 @@
+# 建立指定儲存庫的座艙來源、裝置、命令與參數清單，並支援只輸出參數 CSV
 [CmdletBinding()]
 param(
     [string]$RepoRoot = "",
@@ -16,6 +17,7 @@ $Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 $OutputRoot = Join-Path $InventoryRepoRoot "tmp\cockpit-inventory"
 $CommandCatalogPath = Join-Path $InventoryRepoRoot "src\efm\F-CK-1C_EFM\DcsIds\CommandIds.json"
 
+# 取得指定檔案的儲存庫相對路徑，並統一使用斜線分隔
 function Get-RelativePath {
     param([string]$Path)
 
@@ -27,12 +29,14 @@ function Get-RelativePath {
     return $fullPath.Substring($root.Length).Replace("\", "/")
 }
 
+# 回傳指定檔案的全文
 function Get-Text {
     param([string]$Path)
 
     return [System.IO.File]::ReadAllText($Path)
 }
 
+# 回傳文字行數，不計結尾換行產生的空列
 function Get-LineCount {
     param([string]$Text)
 
@@ -46,6 +50,7 @@ function Get-LineCount {
     return $lineBreaks + 1
 }
 
+# 回傳依路徑排序的座艙腳本與模組契約來源
 function Get-InventorySourceFiles {
     $cockpitFiles = @(Get-ChildItem (Join-Path $InventoryRepoRoot "Cockpit\Scripts") -Recurse -File |
         Sort-Object FullName)
@@ -71,6 +76,8 @@ function Get-InventorySourceFiles {
         "src\efm\F-CK-1C_EFM\Core\Contracts\Commands.h",
         "src\efm\F-CK-1C_EFM\Core\Contracts\FrameContracts.h"
     )
+
+    # 核對必要的契約來源檔案
     $contractFiles = foreach ($relativePath in $contractPaths) {
         $path = Join-Path $InventoryRepoRoot $relativePath
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
@@ -81,6 +88,7 @@ function Get-InventorySourceFiles {
     return @($cockpitFiles + $contractFiles | Sort-Object FullName)
 }
 
+# 將非空的清單資料轉為帶 CRLF 的 CSV 文字
 function ConvertTo-StableCsv {
     param([object[]]$Rows)
 
@@ -91,6 +99,7 @@ function ConvertTo-StableCsv {
     return (($csv -join "`r`n") + "`r`n")
 }
 
+# 依指定檔案生成包含相對路徑、長度、行數及雜湊的 CSV
 function New-SourceManifest {
     param([System.IO.FileInfo[]]$Files)
 
@@ -112,6 +121,7 @@ function New-SourceManifest {
     return ConvertTo-StableCsv @($rows)
 }
 
+# 從裝置初始化文字擷取區域變數與裝置名稱的對照表
 function Get-DeviceVariableMap {
     param([string]$Text)
 
@@ -123,11 +133,14 @@ function Get-DeviceVariableMap {
     return $map
 }
 
+# 擷取座艙初始化的裝置及顯示器註冊，輸出載入清單 CSV
 function New-DeviceLoadChain {
     $path = Join-Path $InventoryRepoRoot "Cockpit\Scripts\device_init.lua"
     $text = Get-Text $path
     $deviceMap = Get-DeviceVariableMap $text
     $rows = [System.Collections.Generic.List[object]]::new()
+
+    # 擷取座艙裝置註冊
     $creatorPattern = '(?s)creators\[(\w+)\]\s*=\s*\{\s*"([^"]+)"\s*,\s*LockOn_Options\.script_path\s*\.\.\s*"([^"]+)"'
     $order = 0
     foreach ($match in [regex]::Matches($text, $creatorPattern)) {
@@ -142,6 +155,8 @@ function New-DeviceLoadChain {
             Script = "Cockpit/Scripts/" + $match.Groups[3].Value
         })
     }
+
+    # 擷取座艙顯示器註冊
     $indicatorPattern = 'indicators\[#indicators\s*\+\s*1\]\s*=\s*\{\s*"([^"]+)"\s*,\s*LockOn_Options\.script_path\s*\.\.\s*"([^"]+)"'
     foreach ($match in [regex]::Matches($text, $indicatorPattern)) {
         $order++
@@ -153,6 +168,8 @@ function New-DeviceLoadChain {
             Script = "Cockpit/Scripts/" + $match.Groups[2].Value
         })
     }
+
+    # 驗證裝置與顯示器的腳本齊全
     $deviceCount = @($rows | Where-Object Kind -eq "Device").Count
     $indicatorCount = @($rows | Where-Object Kind -eq "Indicator").Count
     if ($deviceCount -eq 0 -or $indicatorCount -eq 0) {
@@ -166,6 +183,7 @@ function New-DeviceLoadChain {
     return ConvertTo-StableCsv @($rows)
 }
 
+# 以指定樣式統計各檔案的引用次數，輸出相對路徑及次數
 function Get-ReferenceSummary {
     param(
         [System.IO.FileInfo[]]$Files,
@@ -181,6 +199,7 @@ function Get-ReferenceSummary {
     return @($references) -join ";"
 }
 
+# 統計命令在指定 Lua 檔案及區域別名中的引用，輸出各檔案的次數
 function Get-CommandReferenceSummary {
     param(
         [System.IO.FileInfo[]]$Files,
@@ -203,6 +222,7 @@ function Get-CommandReferenceSummary {
     return @($references) -join ";"
 }
 
+# 從指定輸入檔案取得命令明列的座艙裝置，回傳排序且不重複的名稱
 function Get-CockpitTargets {
     param(
         [System.IO.FileInfo[]]$InputFiles,
@@ -224,6 +244,7 @@ function Get-CockpitTargets {
     return @($targets | Sort-Object) -join ";"
 }
 
+# 依命令目錄列出自訂命令路由、座艙目標與 Lua 引用的 CSV
 function New-CommandRouting {
     param([object]$Catalog)
 
@@ -244,6 +265,7 @@ function New-CommandRouting {
     return ConvertTo-StableCsv @($rows)
 }
 
+# 依命令目錄輸出 EFM 忽略的 DCS 命令及其 Lua 引用 CSV
 function New-DcsActionUsage {
     param([object]$Catalog)
 
@@ -262,6 +284,7 @@ function New-DcsActionUsage {
     return ConvertTo-StableCsv @($rows)
 }
 
+# 回傳自訂座艙參數符號與 DCS 參數值的對照表
 function Get-ParamNameMap {
     param([object]$Catalog)
 
@@ -272,6 +295,7 @@ function Get-ParamNameMap {
     return $map
 }
 
+# 回傳指定物件屬性的值，缺少屬性時回傳空值
 function Get-OptionalObjectProperty {
     param(
         [object]$Value,
@@ -283,6 +307,7 @@ function Get-OptionalObjectProperty {
     return $property.Value
 }
 
+# 依 Lua 文字中指定變數的呼叫判定參數把手的讀寫類型
 function Get-HandleAccess {
     param(
         [string]$Text,
@@ -299,6 +324,7 @@ function Get-HandleAccess {
     return "HandleOnly"
 }
 
+# 從指定 Lua 檔取得字串與生成座艙參數把手及其存取資料
 function Get-LuaHandleRows {
     param(
         [System.IO.FileInfo]$File,
@@ -308,6 +334,8 @@ function Get-LuaHandleRows {
     $rows = [System.Collections.Generic.List[object]]::new()
     $text = Get-Text $File.FullName
     $path = Get-RelativePath $File.FullName
+
+    # 辨識以字串取得的參數把手
     $literalPattern = 'local\s+(\w+)\s*=\s*get_param_handle\("([A-Z0-9_]+)"\)'
     foreach ($match in [regex]::Matches($text, $literalPattern)) {
         $access = Get-HandleAccess $text $match.Groups[1].Value
@@ -322,6 +350,8 @@ function Get-LuaHandleRows {
             Source = $path
         })
     }
+
+    # 解析生成符號對應的參數把手
     $generatedPattern = 'local\s+(\w+)\s*=\s*get_param_handle\(cockpit_params\.(\w+)\)'
     foreach ($match in [regex]::Matches($text, $generatedPattern)) {
         $key = $match.Groups[2].Value
@@ -338,12 +368,15 @@ function Get-LuaHandleRows {
     return @($rows)
 }
 
+# 從指定 Lua 檔擷取直接參數讀取及動態名稱前綴的寫入資料
 function Get-DirectAndDynamicParamRows {
     param([System.IO.FileInfo]$File)
 
     $rows = [System.Collections.Generic.List[object]]::new()
     $text = Get-Text $File.FullName
     $path = Get-RelativePath $File.FullName
+
+    # 擷取直接讀取的參數
     $directPattern = 'get_param_handle\("([A-Z0-9_]+)"\)\s*:\s*get\s*\('
     foreach ($match in [regex]::Matches($text, $directPattern)) {
         $rows.Add([pscustomobject]@{
@@ -353,6 +386,8 @@ function Get-DirectAndDynamicParamRows {
             Source = $path
         })
     }
+
+    # 擷取動態名稱的參數寫入
     foreach ($prefix in @("HMCS_HDG_SLOT_TICK_", "HMCS_HDG_SLOT_LABEL_")) {
         if ($text.Contains('get_param_handle("' + $prefix + '" ..')) {
             $rows.Add([pscustomobject]@{
@@ -366,6 +401,7 @@ function Get-DirectAndDynamicParamRows {
     return @($rows)
 }
 
+# 從顯示頁面找出字串參數的讀取項目，排除已有項目
 function Get-PresentationRows {
     param(
         [object[]]$ExistingRows,
@@ -399,6 +435,7 @@ function Get-PresentationRows {
     return @($rows)
 }
 
+# 從顯示頁面擷取生成符號對應的參數讀取項目，排除已有項目
 function Get-GeneratedPresentationRows {
     param(
         [object[]]$ExistingRows,
@@ -435,6 +472,7 @@ function Get-GeneratedPresentationRows {
     return @($rows)
 }
 
+# 由 C++ 註冊與目錄記載取得參數寫入與讀取來源
 function Get-CppParameterRows {
     param([object]$Catalog)
 
@@ -444,6 +482,8 @@ function Get-CppParameterRows {
         $parametersByName[[string]$parameter.name] = $parameter
     }
     $cppRoot = Join-Path $InventoryRepoRoot 'src\efm\F-CK-1C_EFM'
+
+    # 擷取 C++ 參數寫入者的註冊
     $writerPattern = (
         'cockpit_parameter_writer\s*\(\s*' +
         '(?:DcsIds::)?CockpitParams::([A-Za-z_][A-Za-z0-9_]*)\s*\)')
@@ -462,7 +502,8 @@ function Get-CppParameterRows {
             })
         }
     }
-    foreach ($parameter in $Catalog.cockpit_params) {
+
+    foreach ($parameter in $Catalog.cockpit_params) { # 加入目錄宣告的參數讀取來源
         $reader = Get-OptionalObjectProperty $parameter 'cpp_reader'
         if ($null -ne $reader) {
             $rows.Add([pscustomobject]@{
@@ -486,16 +527,21 @@ function Get-CppParameterRows {
     return @($rows)
 }
 
+# 依參數目錄彙整座艙 Lua 與 C++ 存取來源，分類檢查後回傳 CSV
 function New-ParameterAccess {
     param([object]$Catalog)
 
     $luaFiles = @(Get-ChildItem (Join-Path $InventoryRepoRoot "Cockpit\Scripts") -Recurse -File -Filter "*.lua" |
         Sort-Object FullName)
     $paramMap = Get-ParamNameMap $Catalog
+
+    # 擷取 Lua 把手的參數存取
     $handleRows = @(foreach ($file in $luaFiles) {
         Get-LuaHandleRows $file $paramMap
         Get-DirectAndDynamicParamRows $file
     })
+
+    # 補足座艙頁面的參數讀取
     $presentationFiles = @($luaFiles | Where-Object {
         $path = Get-RelativePath $_.FullName
         $path -like "Cockpit/Scripts/HMCS/*_page.lua" -or
@@ -505,6 +551,8 @@ function New-ParameterAccess {
         Get-PresentationRows $handleRows $presentationFiles)
     $generatedPresentationRows = @(Get-GeneratedPresentationRows (
         $handleRows + $literalPresentationRows) $presentationFiles $paramMap)
+
+    # 合併 C++ 參數存取並移除重複列
     $cppRows = @(Get-CppParameterRows $Catalog)
     $ordered = @(
         $handleRows +
@@ -512,6 +560,8 @@ function New-ParameterAccess {
         $generatedPresentationRows +
         $cppRows |
         Sort-Object Parameter, Layer, Source, Access -Unique)
+
+    # 檢查每個把手都有對應的存取類型
     $unknownRows = @($ordered | Where-Object Access -eq "HandleOnly")
     if ($unknownRows.Count -gt 0) {
         $sources = @($unknownRows | ForEach-Object { "$($_.Parameter) in $($_.Source)" })
@@ -520,6 +570,7 @@ function New-ParameterAccess {
     return ConvertTo-StableCsv $ordered
 }
 
+# 回傳依檔名索引的完整座艙清單 CSV 內容
 function Get-ArtifactContents {
     param([object]$Catalog)
 
@@ -533,6 +584,7 @@ function Get-ArtifactContents {
     }
 }
 
+# 將指定的各份 CSV 以檔名寫入座艙清單輸出目錄
 function Write-InventoryArtifacts {
     param([System.Collections.IDictionary]$Artifacts)
 

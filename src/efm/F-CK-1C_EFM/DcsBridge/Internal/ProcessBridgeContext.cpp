@@ -16,6 +16,7 @@ ProcessBridgeContext::ProcessBridgeContext(CockpitApiProvider cockpit_api_provid
 	}
 	catch (...)
 	{
+		// 保留管理器無法建立時的例外
 		owner_ = nullptr;
 		initialization_error_ = std::current_exception();
 	}

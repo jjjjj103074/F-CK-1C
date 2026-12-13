@@ -14,6 +14,7 @@ local heading_slot_spacing = 0.048
 local heading_slot_count = 13
 local hmcs_root_name = "hmcs_2d_root"
 
+-- 只在 HMCS 啟用且選擇平面模式時顯示符號
 local hmcs_root = CreateElement("ceSimple")
 hmcs_root.name = hmcs_root_name
 hmcs_root.element_params = { "HMCS_ENABLED", "HMCS_DISPLAY_MODE" }
@@ -23,6 +24,7 @@ hmcs_root.controllers = {
 }
 Add(hmcs_root)
 
+-- 套用平面顯示設定並將元素註冊到 HMCS 頁面
 local function AddElement(object)
     if object.parent_element == nil then object.parent_element = hmcs_root_name end
     object.screenspace = ScreenType.SCREENSPACE_TRUE
@@ -30,11 +32,15 @@ local function AddElement(object)
     Add(object)
 end
 
+-- 依起點 長度 半寬與旋轉角度建立線段
+-- 可由指定的父元素與參數控制器驅動並回傳元素
 local function add_line(name, pos, length, width, rotation_deg, parent, element_params, controllers)
     local elem = CreateElement("ceMeshPoly")
     elem.name = name
     elem.primitivetype = "triangles"
     elem.material = hmcs_color
+
+    -- 沿局部 X 軸配置線段頂點
     elem.vertices = {
         { 0.0, -width },
         { 0.0, width },
@@ -42,6 +48,8 @@ local function add_line(name, pos, length, width, rotation_deg, parent, element_
         { length, -width },
     }
     elem.indices = default_box_indices
+
+    -- 定位線段並繫結選用的父元素與控制器
     elem.init_pos = { pos[1], pos[2], 0 }
     if rotation_deg ~= nil then elem.init_rot = { rotation_deg, 0, 0 } end
     if parent ~= nil then elem.parent_element = parent end
@@ -51,6 +59,7 @@ local function add_line(name, pos, length, width, rotation_deg, parent, element_
     return elem
 end
 
+-- 依中心 寬高與選用線寬繪製方框
 local function add_box(name, center, width, height, box_line_width)
     local stroke_width = box_line_width or line_width
     local left = center[1] - width * 0.5
@@ -61,6 +70,8 @@ local function add_box(name, center, width, height, box_line_width)
     add_line(name .. "_right", { left + width, bottom }, height, stroke_width, 90)
 end
 
+-- 依字型及位置選項註冊文字並回傳元素
+-- 可選擇父元素 參數控制器與數字格式
 local function add_text(name, value, pos, alignment, material, size, parent, element_params, controllers, formats)
     local elem = CreateElement("ceStringPoly")
     elem.name = name
@@ -77,10 +88,12 @@ local function add_text(name, value, pos, alignment, material, size, parent, ele
     return elem
 end
 
+-- 依指定參數及格式註冊數字文字並回傳元素
 local function add_numeric_text(name, pos, alignment, format_string, param_name, size)
     return add_text(name, "000", pos, alignment, "font_hmcs", size, nil, { param_name }, { { "text_using_parameter", 0, 0 } }, { format_string })
 end
 
+-- 僅在磁航向可用時顯示指定的數字參數並回傳元素
 local function add_available_numeric_text(name, pos, format_string, param_name, size)
     local parameters = {
         param_name,
@@ -104,16 +117,21 @@ local function add_available_numeric_text(name, pos, format_string, param_name, 
     )
 end
 
+-- 在門檻參數落入指定範圍時顯示格式化數字並回傳元素
 local function add_numeric_text_range(name, pos, alignment, format_string, param_name, gate_param_name, min_value, max_value, size)
     return add_text(name, "0", pos, alignment, "font_hmcs_small", size, nil, { param_name, gate_param_name }, { { "text_using_parameter", 0, 0 }, { "parameter_in_range", 1, min_value, max_value } }, { format_string })
 end
 
+-- 在參數值落入指定範圍時顯示固定文字並回傳元素
 local function add_param_text(name, value, pos, alignment, param_name, min_value, max_value, size)
     return add_text(name, value, pos, alignment, "font_hmcs_small", size, nil, { param_name }, { { "parameter_in_range", 0, min_value, max_value } })
 end
 
+-- 依半徑及線段數量 長度和半寬繪製虛線圓
 local function add_dashed_circle(name_prefix, radius, dash_count, dash_length, dash_width)
     for i = 1, dash_count do
+
+        -- 沿圓周定位每條切向線段
         local angle = ((i - 1) / dash_count) * 2.0 * math.pi
         local x = math.cos(angle) * radius
         local y = math.sin(angle) * radius
@@ -122,7 +140,10 @@ local function add_dashed_circle(name_prefix, radius, dash_count, dash_length, d
     end
 end
 
+-- 建立受磁航向可用性與航向位移控制的刻度尺
 local function add_heading_tape()
+
+    -- 繫結航向尺的水平位移與顯示條件
     local tape = CreateElement("ceSimple")
     tape.name = "hmcs_heading_tape"
     tape.init_pos = { 0.0, -0.275, 0 }
@@ -132,14 +153,18 @@ local function add_heading_tape()
 
     local center_index = math.floor(heading_slot_count / 2)
     for i = 1, heading_slot_count do
+
+        -- 將各槽連接到對應的刻線與標籤編碼
         local slot_x = (i - center_index - 1) * heading_slot_spacing
         local tick_param = "HMCS_HDG_SLOT_TICK_" .. tostring(i)
         local label_param = "HMCS_HDG_SLOT_LABEL_" .. tostring(i)
 
+        -- 依編碼顯示對應的刻線尺寸
         add_line("hmcs_tape_tick_small_" .. tostring(i), { slot_x, 0.0 }, 0.008, line_width * 0.65, 90, tape.name, { tick_param }, { { "parameter_in_range", 0, 0.9, 1.1 } })
         add_line("hmcs_tape_tick_med_" .. tostring(i), { slot_x, 0.0 }, 0.012, line_width * 0.75, 90, tape.name, { tick_param }, { { "parameter_in_range", 0, 1.9, 2.1 } })
         add_line("hmcs_tape_tick_large_" .. tostring(i), { slot_x, 0.0 }, 0.016, line_width * 0.95, 90, tape.name, { tick_param }, { { "parameter_in_range", 0, 2.9, 3.1 } })
 
+        -- 將標籤編碼對應到方位字母與航向數字
         local label_specs = {
             { 1, "N" },
             { 2, "03" },
@@ -160,16 +185,19 @@ local function add_heading_tape()
         end
     end
 
+    -- 配置目前航向的指標
     add_line("hmcs_tape_caret_l", { -0.012, 0.030 }, 0.012, line_width * 0.85, 45, tape.name)
     add_line("hmcs_tape_caret_r", { 0.012, 0.030 }, 0.012, line_width * 0.85, 135, tape.name)
 end
 
+-- 繪製視野環與中央準線
 add_dashed_circle("hmcs_outer_dash_", 0.39, 30, 0.052, line_width * 0.85)
 add_dashed_circle("hmcs_inner_ring_", 0.055, 20, 0.015, line_width * 0.75)
 
 add_line("hmcs_reticle_h", { -0.018, 0.0 }, 0.036, line_width, 0)
 add_line("hmcs_reticle_v", { 0.0, -0.018 }, 0.036, line_width, 90)
 
+-- 配置速度 高度與磁航向讀數
 add_box("hmcs_spd_box", { -0.29, 0.11 }, 0.10, 0.032, thin_box_line_width)
 add_box("hmcs_alt_box", { 0.29, 0.11 }, 0.12, 0.032, thin_box_line_width)
 add_box("hmcs_hdg_box", { 0.0, -0.325 }, 0.08, 0.030)
@@ -182,6 +210,7 @@ add_numeric_text("hmcs_speed", { -0.29, 0.11 }, "CenterCenter", "%03.0f", "HMCS_
 add_numeric_text("hmcs_altitude", { 0.29, 0.11 }, "CenterCenter", "%05.0f", "HMCS_ALT_FT", text_size_numeric_box)
 add_available_numeric_text("hmcs_heading", { 0.0, -0.325 }, "%03.0f", "HMCS_HDG_DEG", text_size_numeric)
 
+-- 依武器類別配置武器名稱與剩餘數量
 add_text("hmcs_weapon_title", "WPN", { -0.255, -0.018 }, "RightCenter", "font_hmcs_small", text_size_title)
 add_numeric_text_range("hmcs_weapon_aam", { -0.245, -0.048 }, "LeftCenter", "AAM-%1.0f", "HMCS_WEAPON_QTY", "HMCS_WEAPON_CLASS", 0.9, 1.1, text_size_value)
 add_numeric_text_range("hmcs_weapon_ag", { -0.245, -0.048 }, "LeftCenter", "AG-%1.0f", "HMCS_WEAPON_QTY", "HMCS_WEAPON_CLASS", 1.9, 2.1, text_size_value)
@@ -189,6 +218,7 @@ add_numeric_text_range("hmcs_weapon_bomb", { -0.245, -0.048 }, "LeftCenter", "B%
 add_numeric_text_range("hmcs_weapon_rkt", { -0.245, -0.048 }, "LeftCenter", "R%1.0f", "HMCS_WEAPON_QTY", "HMCS_WEAPON_CLASS", 3.9, 4.1, text_size_value)
 add_numeric_text_range("hmcs_weapon_gun", { -0.245, -0.048 }, "LeftCenter", "GUN %03.0f", "HMCS_WEAPON_QTY", "HMCS_WEAPON_CLASS", 4.9, 5.1, text_size_value)
 
+-- 依座艙參數顯示武器主開關與火控模式
 add_text("hmcs_master_title", "SYS", { -0.255, -0.095 }, "RightCenter", "font_hmcs_small", text_size_title)
 add_param_text("hmcs_master_safe", "SAFE", { -0.245, -0.125 }, "LeftCenter", "HMCS_MASTER_MODE", -0.1, 0.1, text_size_value)
 add_param_text("hmcs_master_sim", "SIM", { -0.245, -0.125 }, "LeftCenter", "HMCS_MASTER_MODE", 0.9, 1.1, text_size_value)
@@ -199,6 +229,7 @@ add_param_text("hmcs_mode_nav", "NAV", { -0.245, -0.202 }, "LeftCenter", "HMCS_F
 add_param_text("hmcs_mode_dgf", "DGF", { -0.245, -0.202 }, "LeftCenter", "HMCS_FC_MODE", 0.9, 1.1, text_size_value)
 add_param_text("hmcs_mode_msl", "MSL", { -0.245, -0.202 }, "LeftCenter", "HMCS_FC_MODE", 1.9, 2.1, text_size_value)
 
+-- 依空對空子模式顯示對應縮寫
 add_text("hmcs_sub_title", "SUB", { -0.255, -0.232 }, "RightCenter", "font_hmcs_small", text_size_title)
 add_param_text("hmcs_sub_none", "---", { -0.245, -0.262 }, "LeftCenter", "HMCS_AAM_SUBMODE", -0.1, 0.1, text_size_value)
 add_param_text("hmcs_sub_hmd", "HMD", { -0.245, -0.262 }, "LeftCenter", "HMCS_AAM_SUBMODE", 0.9, 1.1, text_size_value)

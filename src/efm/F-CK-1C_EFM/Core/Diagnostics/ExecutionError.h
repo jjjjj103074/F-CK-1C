@@ -23,12 +23,14 @@ struct ExecutionErrorDetails
 class ExecutionError final : public std::runtime_error
 {
 public:
+	/// @brief 保存執行者、操作及失敗原因，例外訊息取自原因。
 	explicit ExecutionError(ExecutionErrorDetails details)
 	    : std::runtime_error(details.reason),
 	      details_(std::move(details))
 	{
 	}
 
+	/// @brief 回傳此例外的執行診斷參考。
 	const ExecutionErrorDetails& details() const noexcept
 	{
 		return details_;
