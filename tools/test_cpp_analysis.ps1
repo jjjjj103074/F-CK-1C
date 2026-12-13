@@ -1,5 +1,5 @@
 ﻿# 在指定儲存庫的暫存目錄驗證 EFM 編譯警告與靜態分析的判定範圍
-param([string]$RepoRoot = '')
+param([string]$RepoRoot = '', [string]$MsBuildPath = '')
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -56,6 +56,8 @@ inline int external_callback(int unused) { return 1; }
     # 建置各種警告與分析測試案例
     $cases = @(
         @{ Name = 'external'; Analyze = $true; Code = ''; Source = '#include <probe.h>' + "`n" + 'extern "C" __declspec(dllexport) int fixture() { ExternalState value; return external_callback(0); }' },
+        # 確認指定規則集排除額外的 noexcept 建議
+        @{ Name = 'recommended'; Analyze = $true; Code = ''; Source = 'extern "C" __declspec(dllexport) int fixture(int value) { return value; }' },
         @{ Name = 'compiler'; Analyze = $false; Code = 'C4100'; Source = 'extern "C" __declspec(dllexport) int fixture(int unused) { return 1; }' },
         @{ Name = 'analysis'; Analyze = $true; Code = 'C26495'; Source = 'struct OwnState { int value; OwnState() {} }; extern "C" __declspec(dllexport) int fixture() { OwnState value; return 1; }' },
         @{ Name = 'sdk'; Analyze = $true; Code = 'C26495'; Source = '#include "include/probe.h"' + "`n" + 'extern "C" __declspec(dllexport) int fixture() { SdkState value; return 1; }' }
@@ -65,6 +67,7 @@ inline int external_callback(int unused) { return 1; }
         $logs = Join-Path $fixtureRoot $case.Name
         $arguments = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
             (Join-Path $PSScriptRoot 'build_efm.ps1'), '-RepoRoot', $fixtureRoot, '-LogDirectory', $logs)
+        if ($MsBuildPath) { $arguments += '-MsBuildPath', $MsBuildPath }
         if ($case.Analyze) { $arguments += '-Analyze' }
         try {
             # 收集 Windows PowerShell 將子行程錯誤輸出轉成的錯誤紀錄
@@ -83,7 +86,7 @@ inline int external_callback(int unused) { return 1; }
             throw "External headers were not excluded.`n$($output -join "`n")"
         }
     }
-    Write-Output 'C++ analysis fixtures passed: 4 checks.'
+    Write-Output "C++ analysis fixtures passed: $($cases.Count) checks."
 }
 finally {
     # 清除已確認路徑的測試目錄

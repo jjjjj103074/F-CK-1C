@@ -103,7 +103,7 @@ DCS 結果依 [DCS 測試](DCS_TESTING.md) 另行記錄。
 - `PR / 檢查結果`
 
 要求分支為最新。Repository rulesets／branch protection 以 GitHub 設定為準，
-本機檔案無法證明其已啟用。Windows runner 為 `windows-2025-vs2026`。
+本機檔案無法證明其已啟用。Windows runner 為 `windows-2025`，建置工作另依配方安裝固定工具鏈。
 
 ## English
 

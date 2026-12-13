@@ -4,7 +4,7 @@
 #>
 param([ValidateSet('Submission', 'Merge')][string]$Phase = 'Submission',
     [string]$RepoRoot = '', [string]$ReportDirectory = '', [string]$ExpectedHead = '', [string]$SubmittedDllPath = '',
-    [string]$Checks = 'all')
+    [string]$Checks = 'all', [string]$MsBuildPath = $env:EFM_CI_MSBUILD_PATH)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -67,7 +67,7 @@ try {
     }
     Invoke-ValidationStep '編譯工具' {
         $report['toolchain'] = Get-EfmBuildProfile $RepoRoot
-        & (Join-Path $PSScriptRoot 'check_efm_toolchain.ps1') -RepoRoot $RepoRoot
+        & (Join-Path $PSScriptRoot 'check_efm_toolchain.ps1') -RepoRoot $RepoRoot -MsBuildPath $MsBuildPath
     } ($run.dll -or $run.native)
 
     # 記錄檢查前的來源內容及提交 DLL
@@ -86,7 +86,7 @@ try {
     # 重建 DLL 並比對提交雜湊
     $dllBuildLabel = if ($run.analysis) { 'DLL 編譯／分析' } else { 'DLL 重建' }
     Invoke-ValidationStep $dllBuildLabel {
-        $script:buildResult = Invoke-EfmNativeBuild -RepoRoot $RepoRoot -Target Dll -LogDirectory $ReportDirectory -Analyze:$run.analysis
+        $script:buildResult = Invoke-EfmNativeBuild -RepoRoot $RepoRoot -Target Dll -MsBuildPath $MsBuildPath -LogDirectory $ReportDirectory -Analyze:$run.analysis
     } $run.dll
     Invoke-ValidationStep 'DLL 雜湊' {
         $rebuiltHash = Get-EfmSha256 $script:buildResult.Output
@@ -97,7 +97,7 @@ try {
             $reason = if ($Phase -eq 'Merge') { '合併後 DLL 不同。請同步目標分支，重新建置並提交 DLL。' } else { 'DLL 雜湊不同。請確認工具鏈，重新建置並提交 DLL。' }
             throw $reason
         }
-        Write-Output 'DLL 雜湊一致。'
+        Write-Output "DLL 雜湊一致：$rebuiltHash"
     } $run.dll
     if ($Phase -eq 'Submission') {
         # 核對提交 DLL 的接口及載入行為
@@ -123,13 +123,17 @@ try {
         }
     }
     if ($Phase -eq 'Submission') {
-        # 執行驗證流程與靜態分析規則的測試
+        # 設定兩組測試共用的 MSBuild
+        $toolchainArguments = @()
+        if ($MsBuildPath) { $toolchainArguments = @('-MsBuildPath', $MsBuildPath) }
+
+        # 驗證檢查流程與靜態分析規則
         Invoke-ValidationStep '驗證工具' {
-            & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'test_efm_validation.ps1') -DllPath $uploadedCopy
+            & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'test_efm_validation.ps1') -DllPath $uploadedCopy @toolchainArguments
             Assert-ExternalSuccess '驗證工具測試'
         } $run.validation
         Invoke-ValidationStep '分析規則測試' {
-            & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'test_cpp_analysis.ps1') -RepoRoot $RepoRoot
+            & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'test_cpp_analysis.ps1') -RepoRoot $RepoRoot @toolchainArguments
             Assert-ExternalSuccess '分析規則測試'
         } $run.validation
     }
@@ -137,11 +141,31 @@ try {
     # 建置並執行原生測試
     $testsBuildLabel = if ($run.analysis) { '測試編譯／分析' } else { '測試編譯' }
     Invoke-ValidationStep $testsBuildLabel {
-        $script:testBuild = Invoke-EfmNativeBuild -RepoRoot $RepoRoot -Target Tests -LogDirectory $ReportDirectory -Analyze:$run.analysis
+        $script:testBuild = Invoke-EfmNativeBuild -RepoRoot $RepoRoot -Target Tests -MsBuildPath $MsBuildPath -LogDirectory $ReportDirectory -Analyze:$run.analysis
     } $run.native
     Invoke-ValidationStep '原生測試' {
-        & $script:testBuild.Output 2>&1 | Tee-Object -FilePath (Join-Path $ReportDirectory 'native-tests.log') | Out-Host
-        Assert-ExternalSuccess '原生測試'
+        # 收集原生測試輸出並維持可用的行程控制代碼
+        $start = [Diagnostics.ProcessStartInfo]::new($script:testBuild.Output)
+        $start.WorkingDirectory = $RepoRoot
+        $start.UseShellExecute = $false
+        $start.CreateNoWindow = $true
+        $start.RedirectStandardOutput = $true
+        $start.RedirectStandardError = $true
+        $test = [Diagnostics.Process]::Start($start)
+        try {
+            $stdout = $test.StandardOutput.ReadToEndAsync()
+            $stderr = $test.StandardError.ReadToEndAsync()
+
+            # 終止逾時測試並核對正常結束的狀態碼
+            if (-not $test.WaitForExit(60000)) {
+                $test.Kill()
+                throw '原生測試逾時（60 秒）。'
+            }
+            $output = $stdout.GetAwaiter().GetResult() + $stderr.GetAwaiter().GetResult()
+            $output | Tee-Object -FilePath (Join-Path $ReportDirectory 'native-tests.log') | Out-Host
+            if ($test.ExitCode -ne 0) { throw "原生測試失敗（結束碼 $($test.ExitCode)）。" }
+        }
+        finally { $test.Dispose() }
     } $run.native
 
     # 核對檢查前後的來源與提交 DLL

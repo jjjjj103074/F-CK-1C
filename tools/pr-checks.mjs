@@ -8,7 +8,7 @@ const tests = 'src/efm/f-ck-1c_efm_tests/';
 const dllPath = 'bin/f-ck-1c_efm.dll';
 const cpp = /\.(c|cc|cpp|cxx|h|hh|hpp|hxx|inc|inl|ipp|tpp)$/i;
 
-/** 依變更路徑選出提交或合併階段須執行的檢查 */
+/** 依變更路徑與驗證階段回傳各項檢查的執行旗標 */
 export function selectChecks(files, phase = 'Submission') {
     if (!['Submission', 'Merge'].includes(phase)) throw new Error('Unknown validation phase.');
     files = files.map(file => file.toLowerCase());
@@ -17,6 +17,7 @@ export function selectChecks(files, phase = 'Submission') {
 
     // 辨識建置與驗證流程的共同輸入
     const control = has('tools/pr-checks.mjs', 'tools/pr-results.mjs', 'tools/validate_efm.ps1', 'tools/prepare_efm_merge.ps1',
+        'tools/install_efm_ci_toolchain.ps1', 'tools/install_efm_ci_sdk.ps1',
         '.github/workflows/pr-native.yml', '.github/workflows/pr-native-checks.yml');
     const packages = has('package.json', 'package-lock.json');
     const runtimeChanged = files.some(file => file.startsWith(runtime) && !file.endsWith('.md'));
@@ -72,7 +73,7 @@ export function planChecks(root, head, base, phase) {
     const files = [...new Set([...pathsAt(head), ...baseFiles])];
     const checks = selectChecks(files, phase);
 
-    // 合併階段依目標分支的 C++ 輸入變更選取靜態分析
+    // 依目標分支的差異決定合併階段是否執行靜態分析
     if (phase === 'Merge') checks.analysis = selectChecks(baseFiles).analysis;
     return checks;
 }

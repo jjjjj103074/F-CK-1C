@@ -1,5 +1,5 @@
 ﻿# 驗證 DLL 檢查、工具鏈篩選與 PR 模擬合併的行為
-param([string]$DllPath = '')
+param([string]$DllPath = '', [string]$MsBuildPath = '')
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -32,7 +32,7 @@ try {
     Expect-Failure 'Missing required export' { & (Join-Path $PSScriptRoot 'check_efm_dll.ps1') -DllPath $DllPath -BaselinePath $missingBaseline } '缺少 DLL 接口'
 
     # 驗證指定 SDK 不存在時的診斷
-    $realTools = (Find-EfmBuildTools $repoRoot).Toolchain
+    $realTools = (Find-EfmBuildTools -RepoRoot $repoRoot -MsBuildPath $MsBuildPath).Toolchain
     $profile = Get-EfmBuildProfile $repoRoot
     $fakeSdk = Join-Path $fixtureRoot 'sdk'
     Expect-Failure 'Missing requested SDK' {

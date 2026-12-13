@@ -155,7 +155,7 @@ test('Git shell can invoke DLL hashing in Windows PowerShell', { skip: process.p
     assert.equal(result.stdout.trim().toLowerCase(), expected);
 });
 
-test('the real sparse checkouts retain native-test configuration and cockpit validation inputs', { timeout: 90000 }, context => {
+test('the real sparse checkouts retain build, native-test and cockpit validation inputs', { timeout: 90000 }, context => {
     const workflowPath = '.github/workflows/pr-native-checks.yml';
     const workflow = readWorkflow(workflowPath);
     const sections = workflow.split('\n  merge-compatibility:');
@@ -179,7 +179,7 @@ test('the real sparse checkouts retain native-test configuration and cockpit val
     // 複製已取出的檔案建立獨立測試儲存庫
     git(root, ['init', '--quiet']);
     git(root, ['config', 'core.hooksPath', '.no-hooks']);
-    const inputs = git(repository, ['ls-files', '-z', '--', '.gitattributes', 'commitlint.config.js',
+    const inputs = git(repository, ['ls-files', '-z', '--', '.gitattributes', '.vsconfig', 'commitlint.config.js',
         'Cockpit', 'Input', 'FM', 'src/efm/F-CK-1C_EFM',
         'tools/generate_dcs_ids.ps1', 'tools/test_dcs_id_generator.ps1',
         'tools/generate_cockpit_inventory.ps1', 'tools/check_cockpit_architecture.ps1',
@@ -207,8 +207,9 @@ test('the real sparse checkouts retain native-test configuration and cockpit val
     const configurationFiles = inputs.filter(file => file.startsWith('FM/') && file.endsWith('.jsonc'));
     assert.ok(configurationFiles.length, 'Native-test configuration inputs were not found.');
 
-    /** 驗證目前取出的工作區保留原生測試設定檔 */
+    /** 確認工作區含工具鏈與原生測試設定檔 */
     const assertConfiguration = () => {
+        assert.ok(fs.existsSync(path.join(root, '.vsconfig')), 'Build Tools components must be present.');
         for (const file of configurationFiles) {
             assert.ok(fs.existsSync(path.join(root, file)), `Missing native-test configuration: ${file}`);
         }
@@ -226,9 +227,28 @@ test('the real sparse checkouts retain native-test configuration and cockpit val
         }
     }
 
-    // 驗證合併檢查也會取出原生測試設定
+    // 驗證合併檢查會取出工具鏈與原生測試設定
     git(root, ['sparse-checkout', 'set', '--no-cone', '--stdin'], mergePatterns.join('\n') + '\n');
     assertConfiguration();
+});
+
+test('both Windows jobs install the pinned tools only when a native build is planned', () => {
+    const workflow = readWorkflow('.github/workflows/pr-native-checks.yml').replaceAll('\r\n', '\n');
+    const jobs = workflow.slice(workflow.indexOf('  pr-submission:'), workflow.indexOf('\n  validation-summary:'))
+        .split('\n  merge-compatibility:');
+    assert.equal(jobs.length, 2);
+    for (const job of jobs) {
+        assert.match(job, /runs-on: .*'windows-2025' \}\}/);
+        assert.match(job, /id: toolchain\n +if: .*mode == 'full' && \(steps\.plan\.outputs\.dll == 'true' \|\| steps\.plan\.outputs\.native == 'true'\)/);
+        const install = job.indexOf('./tools/install_efm_ci_toolchain.ps1');
+        const validate = job.search(/(?:tools\/|controller\\)validate_efm\.ps1/);
+        assert.ok(install > job.indexOf('id: plan'));
+        assert.ok(validate > install);
+        assert.match(job, /EFM_CI_MSBUILD_PATH: \$\{\{ steps\.toolchain\.outputs\.msbuild_path \}\}/);
+        assert.match(job, /EFM_CI_SDK_ROOT: \$\{\{ steps\.toolchain\.outputs\.sdk_root \}\}/);
+    }
+    const prepare = jobs[1].indexOf('./tools/prepare_efm_merge.ps1');
+    assert.ok(prepare >= 0 && prepare < jobs[1].indexOf('./tools/install_efm_ci_toolchain.ps1'));
 });
 
 test('notice checks the actual target before checking out its renderer', async () => {
