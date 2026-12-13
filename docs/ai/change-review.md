@@ -69,6 +69,13 @@ Check the change against documented rules. For each violation, cite the changed
 file and line, the governing document and rule, and the concrete consequence.
 Separate documented violations from discretionary design concerns.
 
+For first-party code and configuration changes, apply the
+[comment standard](../CODE_COMMENTS.md) to new and changed material and its
+affected comments. Check both the comments near the change and the affected
+function declarations, including declarations in other files. Accept different
+wording and grouping when they convey the current behavior clearly and satisfy
+the standard.
+
 Use these design heuristics when relevant; project rules take precedence.
 Only report a concern with evidence of a practical cost in this change.
 

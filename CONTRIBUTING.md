@@ -34,6 +34,9 @@ of DCS identifiers and bridge internals. C++ exceptions must end at the DCS ABI.
 
 ### Style and verification
 
+Follow the [comment standard](docs/CODE_COMMENTS.md) for first-party code and
+configuration. Check affected comments whenever you edit code or configuration.
+
 C++ uses the shared [formatting rules](docs/CPP_FORMATTING.md):
 tabs at width 4, Allman braces and a 120-column target.
 
@@ -154,6 +157,8 @@ npm run validate:efm
 C++ 例外必須在 DCS ABI 邊界處理。
 
 ### 風格與驗證
+
+專案自有的程式碼與設定檔適用[註解規範](docs/CODE_COMMENTS.md)。修改時須檢查受影響的註解。
 
 C++ 使用共用[排版規則](docs/CPP_FORMATTING.md)：
 Tab 寬 4、Allman 大括號、行寬以 120 字元為目標。

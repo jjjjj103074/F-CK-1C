@@ -60,6 +60,9 @@ Choose additional evidence by the intended behavior and affected dependencies:
 - For each selected method, identify the outcome or failure it can detect.
   Reuse sufficient existing tests; add tests when they close a meaningful gap.
   Do not add low-value tests merely to mirror the implementation or increase counts.
+- For first-party code and configuration changes, record the outcome of the
+  [comment standards check](change-review.md#standards-brief). Resolve violations
+  of the [comment standard](../CODE_COMMENTS.md) before accepting the change.
 - Choose change review where it adds evidence or is requested. Read the shared
   [Standards/Spec procedure](change-review.md); do not depend on a personal
   `code-review` installation. Review does not replace execution evidence.
