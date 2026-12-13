@@ -14,7 +14,7 @@ export function selectChecks(files, phase = 'Submission') {
     const changed = pattern => files.some(file => new RegExp(pattern.source, 'i').test(file));
     const has = (...paths) => files.some(file => paths.some(candidate => candidate.toLowerCase() === file));
     const control = has('tools/pr-checks.mjs', 'tools/pr-results.mjs', 'tools/validate_efm.ps1', 'tools/prepare_efm_merge.ps1',
-        '.github/workflows/pr-native.yml', '.github/workflows/pr-native-checks.yml');
+        'tools/install_efm_ci_toolchain.ps1', '.github/workflows/pr-native.yml', '.github/workflows/pr-native-checks.yml');
     const packages = has('package.json', 'package-lock.json');
     const runtimeChanged = files.some(file => file.startsWith(runtime) && !file.endsWith('.md'));
     const build = control || has('.gitattributes', '.vsconfig') || changed(/^src\/efm\/[^/]+\.(props|targets|sln|vcxproj)$/i)

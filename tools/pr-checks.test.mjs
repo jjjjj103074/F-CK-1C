@@ -43,7 +43,8 @@ test('checks own their scripts, fixtures, configuration and dependency gates', (
         assert.equal(selectChecks([file])[key], true, file);
     }
     assert.equal(selectChecks(['tools/check_efm_dll.ps1']).dll, true, 'Loading validators require a rebuilt/hash-verified DLL.');
-    for (const file of ['tools/pr-checks.mjs', 'tools/pr-results.mjs', 'tools/validate_efm.ps1', '.github/workflows/pr-native.yml', '.github/workflows/pr-native-checks.yml']) {
+    for (const file of ['tools/pr-checks.mjs', 'tools/pr-results.mjs', 'tools/validate_efm.ps1', 'tools/install_efm_ci_toolchain.ps1',
+        '.github/workflows/pr-native.yml', '.github/workflows/pr-native-checks.yml']) {
         assert.ok(Object.values(selectChecks([file])).every(Boolean), file);
     }
     assert.ok(Object.values(selectChecks(['docs/PR_VALIDATION.md', runtime + 'README.md'])).every(value => !value));

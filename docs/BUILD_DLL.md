@@ -6,6 +6,7 @@
 ## Requirements
 
 安裝 Visual Studio Build Tools，匯入 [`.vsconfig`](../.vsconfig)。
+v142 元件群組包含靜態分析規則集，需與固定版本的 v142 編譯器一起安裝。
 
 | 工具 | 版本 |
 |---|---|
@@ -95,6 +96,11 @@ dll-build.log／tests-build.log 保留實際編譯、連結指令與耗時。
 CI 見 [PR 驗證](PR_VALIDATION.md)，遊戲內行為見 [DCS 測試](DCS_TESTING.md)。
 
 ## 建置與提交規則
+
+GitHub 的提交與合併檢查使用 Windows Server 2025。
+需要建置時，由共用安裝腳本依配方下載固定版 Build Tools，驗證安裝檔 SHA-256 後安裝 `.vsconfig` 的元件。
+兩個工作各自將驗證過的 MSBuild 路徑傳給建置與測試。合併檢查使用模擬合併後的配方及元件清單。
+更新工具鏈時，在同一個變更內驗證安裝檔、版本配方，以及兩個工作的 DLL SHA-256。
 
 共用指令以 /t:Rebuild、Release/x64、x64 主機工具建置。
 初始化使用所選安裝的 VsDevCmd.bat，清除 CL/_CL_/LINK/_LINK_，

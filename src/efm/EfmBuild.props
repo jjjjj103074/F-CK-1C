@@ -9,6 +9,9 @@
     <EfmCompilerVersion>19.29.30159.0</EfmCompilerVersion>
     <EfmLinkerVersion>14.29.30159.0</EfmLinkerVersion>
     <EfmMsBuildVersion>18.10.1.42706</EfmMsBuildVersion>
+    <!-- 固定版 Build Tools 安裝檔及雜湊供 CI 建置使用 -->
+    <EfmBuildToolsInstallerUrl>https://download.visualstudio.microsoft.com/download/pr/e5f740e0-92f9-49d7-ab3b-5d17b84108fd/283d526008bf3ac56ec2c6aeb3102b8ca68b9af75643c8f5d0ee58060a1886bb/vs_BuildTools.exe</EfmBuildToolsInstallerUrl>
+    <EfmBuildToolsInstallerSha256>283D526008BF3AC56EC2C6AEB3102B8CA68B9AF75643C8F5D0EE58060A1886BB</EfmBuildToolsInstallerSha256>
     <EfmRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..').TrimEnd('\'))</EfmRepoRoot>
     <EfmCanonicalSourceRoot>D:\efm-repro</EfmCanonicalSourceRoot>
     <VCToolsVersion>$(EfmVCToolsVersion)</VCToolsVersion>

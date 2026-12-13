@@ -10,8 +10,9 @@ function Get-EfmSha256 {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
 }
 
+# 讀取指定儲存庫的工具版本與路徑，依需求讀取安裝來源
 function Get-EfmBuildProfile {
-    param([string]$RepoRoot)
+    param([string]$RepoRoot, [switch]$IncludeInstaller)
 
     $profilePath = Join-Path $RepoRoot 'src\efm\EfmBuild.props'
     $settings = [Xml.XmlReaderSettings]::new()
@@ -23,8 +24,10 @@ function Get-EfmBuildProfile {
     }
     finally { $reader.Dispose() }
     $values = @{}
-    foreach ($name in @('EfmPlatformToolset', 'EfmHostArchitecture', 'EfmVCToolsVersion', 'EfmWindowsSdkVersion',
-            'EfmCompilerVersion', 'EfmLinkerVersion', 'EfmCanonicalSourceRoot', 'EfmMsBuildVersion')) {
+    $names = @('EfmPlatformToolset', 'EfmHostArchitecture', 'EfmVCToolsVersion', 'EfmWindowsSdkVersion',
+        'EfmCompilerVersion', 'EfmLinkerVersion', 'EfmCanonicalSourceRoot', 'EfmMsBuildVersion')
+    if ($IncludeInstaller) { $names += 'EfmBuildToolsInstallerUrl', 'EfmBuildToolsInstallerSha256' }
+    foreach ($name in $names) {
         $nodes = $document.GetElementsByTagName($name)
         if ($nodes.Count -ne 1 -or [string]::IsNullOrWhiteSpace($nodes[0].InnerText)) {
             throw "建置設定缺少或重複：$name"
@@ -115,13 +118,27 @@ function Select-EfmBuildTools {
     throw "找不到符合配方的 MSBuild，請依 docs/BUILD_DLL.md 安裝。`n$($mismatches -join "`n")"
 }
 
+# 探索 Visual Studio 安裝並回傳符合配方的工具鏈，可指定 MSBuild 與 SDK 路徑
 function Find-EfmBuildTools {
     param([string]$RepoRoot, [string]$MsBuildPath = '', [string]$SdkRoot = '')
 
     $vswherePath = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     if (-not (Test-Path -LiteralPath $vswherePath)) { throw '缺少 Visual Studio Installer，請依 docs/BUILD_DLL.md 安裝。' }
-    $instances = @((& $vswherePath -all -products '*' -requires Microsoft.Component.MSBuild -format json) | ConvertFrom-Json)
-    if ($LASTEXITCODE -ne 0) { throw '無法讀取 Visual Studio 安裝清單。' }
+    # 依 UTF-8 解碼 Visual Studio 安裝清單
+    $start = [Diagnostics.ProcessStartInfo]::new($vswherePath, '-all -products * -requires Microsoft.Component.MSBuild -format json -utf8')
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $start.StandardOutputEncoding = [Text.Encoding]::UTF8
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        $json = $process.StandardOutput.ReadToEnd()
+        $process.WaitForExit()
+        if ($process.ExitCode -ne 0) { throw "無法讀取 Visual Studio 安裝清單（結束碼 $($process.ExitCode)）。" }
+    }
+    finally { $process.Dispose() }
+
+    # 保留各套安裝為獨立的選擇項目
+    $instances = $json | ConvertFrom-Json
     return Select-EfmBuildTools -RepoRoot $RepoRoot -Instances $instances -MsBuildPath $MsBuildPath -SdkRoot $SdkRoot
 }
 

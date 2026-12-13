@@ -1,4 +1,4 @@
-﻿param([string]$DllPath = '')
+﻿param([string]$DllPath = '', [string]$MsBuildPath = '')
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -26,7 +26,7 @@ try {
     $missingBaseline = Join-Path $fixtureRoot 'missing-export.txt'
     [IO.File]::WriteAllText($missingBaseline, 'ed_fm_missing_fixture_export')
     Expect-Failure 'Missing required export' { & (Join-Path $PSScriptRoot 'check_efm_dll.ps1') -DllPath $DllPath -BaselinePath $missingBaseline } '缺少 DLL 接口'
-    $realTools = (Find-EfmBuildTools $repoRoot).Toolchain
+    $realTools = (Find-EfmBuildTools -RepoRoot $repoRoot -MsBuildPath $MsBuildPath).Toolchain
     $profile = Get-EfmBuildProfile $repoRoot
     $fakeSdk = Join-Path $fixtureRoot 'sdk'
     Expect-Failure 'Missing requested SDK' {
