@@ -9,6 +9,7 @@ namespace
 {
 constexpr double kCarrierLaunchReferenceMach = 0.1;
 
+/// @brief 建立並回傳此模擬模型的固定設定。
 Core::Simulation::PropulsionConfig make_fck1c_config()
 {
 	Core::Simulation::PropulsionConfig config;

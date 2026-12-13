@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Verify that the EFM DLL exports the recorded DCS ABI names.
+    比對指定 EFM DLL 與基準檔的 DCS 匯出接口名稱。
 
 .EXAMPLE
     .\tools\check_efm_exports.ps1
@@ -16,6 +16,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# 由指定路徑、命令搜尋路徑或已安裝的 Visual Studio 解析 dumpbin 路徑
 function Find-Dumpbin {
     param([string]$RequestedPath)
 
@@ -28,6 +29,7 @@ function Find-Dumpbin {
         return $command.Source
     }
 
+    # 搜尋已安裝 Visual Studio 的 x64 工具
     $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)}) |
         Where-Object { $_ -and (Test-Path -LiteralPath $_) } |
         Select-Object -Unique
@@ -48,6 +50,7 @@ function Find-Dumpbin {
     return $match.FullName
 }
 
+# 以指定工具讀取目標 DLL 並回傳不重複的匯出接口名稱
 function Read-ExportNames {
     param(
         [string]$ToolPath,
@@ -59,6 +62,7 @@ function Read-ExportNames {
         throw "接口讀取失敗（結束碼 $LASTEXITCODE）。"
     }
 
+    # 從匯出表擷取具名接口
     $names = foreach ($line in $output) {
         if ($line -match '^\s+\d+\s+[0-9A-F]+\s+[0-9A-F]+\s+(\S+)') {
             $Matches[1]
@@ -86,8 +90,11 @@ if (-not (Test-Path -LiteralPath $BaselinePath)) {
     throw "找不到接口基準：$BaselinePath"
 }
 
+# 讀取目標 DLL 的接口
 $resolvedDumpbin = Find-Dumpbin $DumpbinPath
 $actual = Read-ExportNames $resolvedDumpbin $DllPath
+
+# 比對 DLL 與基準接口名稱
 $expected = @(
     Get-Content -LiteralPath $BaselinePath |
         ForEach-Object { $_.Trim() } |

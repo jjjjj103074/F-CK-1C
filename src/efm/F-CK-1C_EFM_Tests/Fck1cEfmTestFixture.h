@@ -28,6 +28,7 @@ inline constexpr double kTestAfterburnerThrustFactor = 1.73;
 
 struct TestAircraftConfig;
 
+/// @brief 複製測試設定，回傳可依飛行條件建立獨立模擬實例的工廠。
 Core::Simulation::AircraftSimulationFactory make_test_simulation_factory(const TestAircraftConfig& config);
 
 struct TestAircraftConfig
@@ -38,12 +39,14 @@ struct TestAircraftConfig
 	Core::Simulation::PropulsionConfig propulsion;
 	Core::Simulation::GroundInteractionConfig ground_interaction;
 
+	/// @brief 由此設定建立持有設定副本的模擬工廠。
 	operator Core::Simulation::AircraftSimulationFactory() const
 	{
 		return make_test_simulation_factory(*this);
 	}
 };
 
+/// @brief 回傳供測試注入的氣動、推進與系統設定。
 inline TestAircraftConfig make_test_config()
 {
 	TestAircraftConfig config;
@@ -60,11 +63,15 @@ inline TestAircraftConfig make_test_config()
 	config.aerodynamics.easy_flight_stabilator_limit_rad = Common::rad(25.0);
 	config.aerodynamics.easy_flight_flaperon_limit_rad = Common::rad(22.0);
 	config.aerodynamics.easy_flight_rudder_limit_rad = Common::rad(30.0);
+
+	// 設定發動機起動時間與油門功率映射
 	config.engine.start_time_s = 5.0;
 	config.engine.spool_up_tau_s = 1.0;
 	config.engine.spool_down_tau_s = 1.0;
 	config.engine.throttle_input_table_normalized = { 0.0, 1.0 };
 	config.engine.power_table_normalized = { 0.1, 1.0 };
+
+	// 設定推力表及左右發動機作用點
 	config.propulsion.mach_table = { 0.0, 1.0 };
 	config.propulsion.max_thrust_table_n = { 54000.0, 50000.0 };
 	config.propulsion.afterburner_thrust_factor = kTestAfterburnerThrustFactor;
@@ -75,6 +82,7 @@ inline TestAircraftConfig make_test_config()
 	return config;
 }
 
+/// @brief 在目錄內依識別碼置換系統項目，找不到對應項目時拋出例外。
 inline void replace_system_entry(std::vector<Core::Systems::SystemEntry>& catalog,
                                  Core::Systems::SystemEntry replacement)
 {
@@ -91,6 +99,7 @@ inline void replace_system_entry(std::vector<Core::Systems::SystemEntry>& catalo
 	*entry = std::move(replacement);
 }
 
+/// @brief 依測試設定建構並回傳四個模擬模型。
 inline Core::Simulation::SimulationModels make_test_models(const TestAircraftConfig& config)
 {
 	Core::Simulation::SimulationModels models;
@@ -101,6 +110,7 @@ inline Core::Simulation::SimulationModels make_test_models(const TestAircraftCon
 	return models;
 }
 
+/// @brief 將設定注入指定系統與模擬模型，回傳建構模擬所需的相依項目。
 inline Core::Simulation::AircraftSimulationDependencies make_test_dependencies(const TestAircraftConfig& config)
 {
 	Core::Simulation::AircraftSimulationDependencies dependencies;
@@ -108,6 +118,8 @@ inline Core::Simulation::AircraftSimulationDependencies make_test_dependencies(c
 	replace_system_entry(dependencies.system_catalog, Core::Systems::make_engine_system_entry(config.engine));
 	replace_system_entry(dependencies.system_catalog,
 	                     Core::Systems::make_landing_gear_system_entry(config.landing_gear));
+
+	// 注入測試用模擬模型
 	dependencies.simulation_models = make_test_models(config);
 	return dependencies;
 }
@@ -120,11 +132,13 @@ inline Core::Simulation::AircraftSimulationFactory make_test_simulation_factory(
 	};
 }
 
+/// @brief 回傳所有測試輸入區塊與懸吊輪位均可用的旗標。
 inline Core::FrameDataAvailability all_frame_data_available()
 {
 	return { true, true, true, true, true, { true, true, true } };
 }
 
+/// @brief 回傳含環境、運動、座艙及懸吊回饋的完整測試輸入。
 inline Core::FrameInput make_frame_input()
 {
 	Core::FrameInput input;
@@ -133,6 +147,8 @@ inline Core::FrameInput make_frame_input()
 	input.atmosphere = { 1200.0, 281.0, 330.0, 1.1, 88000.0, { 5.0, 1.0, -2.0 } };
 	input.surface = { 200.0, 203.0, 4, { 0.0, 1.0, 0.0 } };
 	input.mass = { 9400.0, { 0.2, -0.1, 0.3 }, { 11.0, 12.0, 13.0 } };
+
+	// 設定世界座標與機體座標的運動資料
 	input.world_kinematics = { { 0.1, 0.2, 0.3 },    { 150.0, 4.0, 2.0 }, { 10.0, 20.0, 1200.0 },
 		                       { 0.01, 0.02, 0.03 }, { 0.1, 0.2, 0.3 },   { 0.0, 0.0, 0.0, 1.0 } };
 	input.body_kinematics = { { 0.0, 9.81, 0.0 },
@@ -144,10 +160,14 @@ inline Core::FrameInput make_frame_input()
 		                      -0.2,
 		                      0.15,
 		                      -0.04 };
+
+	// 設定有效的座艙磁航向及氣壓高度
 	input.cockpit.magnetic_heading.status = { true, 1, Core::ObservationInvalidReason::None };
 	input.cockpit.magnetic_heading.magnetic_heading_deg = Common::deg(0.3);
 	input.cockpit.pressure_altitude.status = { true, 1, Core::ObservationInvalidReason::None };
 	input.cockpit.pressure_altitude.pressure_altitude_ft = Common::feet(1200.0);
+
+	// 填入前輪與左右主輪的懸吊回饋
 	input.suspension = { Core::SuspensionFeedbackInput{ 0, { 3.0, 4.0, 0.0 }, { 1.0, 2.0, 3.0 }, 0.9, 0.10, 12.0 },
 		                 Core::SuspensionFeedbackInput{ 1, { 0.0, 80.0, 0.0 }, { 4.0, 5.0, 6.0 }, 0.8, 0.20, 13.0 },
 		                 Core::SuspensionFeedbackInput{ 2, { 0.0, 90.0, 0.0 }, { 7.0, 8.0, 9.0 }, 0.7, 0.30, 14.0 } };

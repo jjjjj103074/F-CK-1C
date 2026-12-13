@@ -20,6 +20,7 @@ enum class DebugTelemetryValueType
 	Text
 };
 
+/// @brief 遙測通道的名稱、型別、單位及顯示文字。
 struct DebugTelemetryChannelDescriptor
 {
 	std::string name;
@@ -31,12 +32,14 @@ struct DebugTelemetryChannelDescriptor
 
 using DebugTelemetryValue = std::variant<double, std::int64_t, bool, std::string>;
 
+/// @brief 遙測通道描述及各通道的最近數值。
 struct DebugTelemetrySnapshot
 {
 	std::vector<DebugTelemetryChannelDescriptor> channels;
 	std::vector<std::optional<DebugTelemetryValue>> values;
 };
 
+/// @brief 同一模擬時間的遙測樣本序號與各通道數值。
 struct DebugTelemetrySample
 {
 	std::uint64_t sequence = 0;

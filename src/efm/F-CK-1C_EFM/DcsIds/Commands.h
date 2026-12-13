@@ -6,7 +6,7 @@ namespace DcsIds
 {
 namespace Commands
 {
-// DCS built-in command IDs. Their values are part of the DCS input contract.
+// DCS 內建指令識別碼
 static constexpr int JoystickPitch = 2001;
 static constexpr int PitchUp = 195;
 static constexpr int PitchUpStop = 196;

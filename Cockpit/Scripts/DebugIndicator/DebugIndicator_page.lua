@@ -15,6 +15,7 @@ local inner_padding_ratio = 0.01
 local status_height_ratio = 0.07
 local separator_thickness_ratio = 0.001
 
+-- EFM 除錯區塊依欄再依列排列
 local text_parameters = {
     cockpit_params.DebugIndicatorText1,
     cockpit_params.DebugIndicatorText2,
@@ -27,6 +28,7 @@ local text_parameters = {
 assert(#text_parameters == column_count * blocks_per_column)
 assert(rows_per_block == 10)
 
+-- 依視窗比例計算資料區版面與文字大小
 local aspect = LockOn_Options.screen.aspect
 local panel_left = -aspect + (2.0 * aspect * horizontal_margin_ratio)
 local panel_right = aspect - (2.0 * aspect * horizontal_margin_ratio)
@@ -43,6 +45,7 @@ local block_height = (data_top - panel_bottom) / blocks_per_column
 local font_size = base_font_size * math.min(1.0, aspect / reference_aspect)
 local separator_thickness = panel_height * separator_thickness_ratio
 
+-- 讓面板顯示跟隨 EFM 除錯開關
 local root = CreateElement("ceSimple")
 root.name = "efm_debug_indicator_root"
 root.element_params = { cockpit_params.DebugIndicatorVisible }
@@ -53,6 +56,7 @@ Add(root)
 local panel_material = MakeMaterial("", { 0, 0, 0, 170 })
 local separator_material = MakeMaterial("", { 70, 70, 70, 170 })
 
+-- 依邊界座標與材質註冊面板矩形
 local function add_quad(name, bounds, material)
     local element = CreateElement("ceMeshPoly")
     element.name = name
@@ -70,6 +74,7 @@ local function add_quad(name, bounds, material)
     Add(element)
 end
 
+-- 依畫面位置註冊顯示指定座艙參數的文字元素
 local function add_text(name, parameter, position)
     local element = CreateElement("ceStringPoly")
     element.name = name
@@ -79,6 +84,8 @@ local function add_text(name, parameter, position)
     element.stringdefs = { font_size, font_size, 0.0, 0.0 }
     element.init_pos = position
     element.parent_element = root.name
+
+    -- 將座艙參數繫結到文字值
     element.element_params = { parameter }
     element.controllers = { { "text_using_parameter", 0, 0 } }
     element.formats = { "%s" }
@@ -87,6 +94,7 @@ local function add_text(name, parameter, position)
     Add(element)
 end
 
+-- 繪製除錯面板底色及分隔線
 add_quad("efm_debug_indicator_background", {
     left = panel_left,
     right = panel_right,
@@ -119,6 +127,7 @@ for row = 1, blocks_per_column - 1 do
     }, separator_material)
 end
 
+-- 將各參數區塊配置到對應欄列
 for index, parameter in ipairs(text_parameters) do
     local column = math.floor((index - 1) / blocks_per_column)
     local row = (index - 1) % blocks_per_column
@@ -127,6 +136,7 @@ for index, parameter in ipairs(text_parameters) do
     add_text("efm_debug_indicator_text_" .. index, parameter, { x, y, 0.0 })
 end
 
+-- 在面板頂部顯示獨立狀態文字
 add_text("efm_debug_indicator_status", cockpit_params.DebugIndicatorStatus, {
     panel_left + padding,
     panel_top - padding,

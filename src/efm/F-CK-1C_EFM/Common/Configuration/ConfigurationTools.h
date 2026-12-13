@@ -28,7 +28,9 @@ struct Diagnostic
 class Error final : public std::runtime_error
 {
 public:
+	/// @brief 建立含處理階段、原因與選用欄位路徑的設定例外。
 	Error(std::string stage, std::string reason, std::string field = {});
+	/// @brief 回傳此例外的設定診斷參考。
 	const Diagnostic& diagnostic() const noexcept
 	{
 		return diagnostic_;
@@ -79,7 +81,9 @@ public:
 
 private:
 	friend class JsonDocument;
+	/// @brief 以擁有資料的文件與欄位路徑建立唯讀檢視。
 	Value(JsonDocument& json_document, std::string field);
+	/// @brief 回傳欄位路徑對應的 JSON 值參考。
 	const auto& json() const;
 
 	JsonDocument& json_document_;
@@ -90,14 +94,19 @@ private:
 class JsonDocument final
 {
 public:
+	/// @brief 釋放 JSON 文件所擁有的資料。
 	~JsonDocument();
+	/// @brief 移轉來源 JSON 文件的所有權。
 	JsonDocument(JsonDocument&&) noexcept;
+	/// @brief 取代此文件的資料並回傳此文件參考。
 	JsonDocument& operator=(JsonDocument&&) noexcept;
+	/// @brief 回傳由此文件擁有的 JSON 根節點檢視。
 	Value root();
 
 private:
 	friend class Value;
 	friend JsonDocument Tools::parse_jsonc(std::string);
+	/// @brief 配置 JSON 文件的內部儲存空間。
 	JsonDocument();
 	struct Storage; ///< JSON 根節點，定義於實作檔。
 	std::unique_ptr<Storage> storage_;

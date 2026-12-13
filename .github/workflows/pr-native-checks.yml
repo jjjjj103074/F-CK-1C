@@ -7,11 +7,13 @@ permissions:
   contents: read
   actions: read
 
+# 未切換目標分支的 PR 編輯使用各自的並行群組
 concurrency:
   group: efm-pr-${{ github.event.pull_request.number }}${{ github.event.action == 'edited' && !github.event.changes.base && format('-metadata-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
+  # 驗證 PR 提交本身
   pr-submission:
     name: 提交檢查
     needs: validation-plan
@@ -30,6 +32,7 @@ jobs:
         with:
           script: |
             await core.summary.addHeading('提交檢查').addLink('沿用 ' + process.env.SOURCE_LABEL, process.env.SOURCE_URL).addRaw('；未重新建置。').write();
+      # 依提交版本取出建置、工具與排版檢查所需檔案
       - name: 取出提交版本
         if: needs.validation-plan.outputs.mode == 'full'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -121,6 +124,7 @@ jobs:
             ${{ runner.temp }}/efm-submission/*.log
             ${{ runner.temp }}/efm-buildtools-diagnostics/*.log
 
+  # 驗證 PR 合併至目標版本後的結果
   merge-compatibility:
     name: 合併檢查
     needs: [validation-plan, pr-submission]
@@ -169,6 +173,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw '無法取得目標版本。' }
           node tools/pr-checks.mjs $env:PR_HEAD $env:PR_BASE Merge
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # 建立模擬合併供後續檢查
       - name: 模擬合併
         if: needs.validation-plan.outputs.mode == 'full'
         shell: pwsh
@@ -207,6 +213,7 @@ jobs:
             ${{ runner.temp }}/efm-merge/*.log
             ${{ runner.temp }}/efm-buildtools-diagnostics/*.log
 
+  # 核對提交、合併檢查與目前 PR 版本
   validation-summary:
     name: 檢查結果
     if: always()
@@ -236,6 +243,8 @@ jobs:
           script: |
             const {finishValidation} = await import(require('node:url').pathToFileURL(process.env.GITHUB_WORKSPACE + '/tools/pr-results.mjs').href);
             await finishValidation({github, context, core});
+
+      # 只有通過完整驗證才保存版本憑證
       - name: 保存版本憑證
         if: success() && needs.validation-plan.outputs.mode == 'full'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -245,6 +254,7 @@ jobs:
           if-no-files-found: error
           path: ${{ runner.temp }}/native-validation.json
 
+  # 依 PR 事件及既有憑證決定是否重新驗證
   validation-plan:
     name: 規劃驗證
     runs-on: ubuntu-latest

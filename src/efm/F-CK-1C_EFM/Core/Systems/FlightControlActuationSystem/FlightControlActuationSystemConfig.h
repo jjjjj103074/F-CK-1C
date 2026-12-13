@@ -18,7 +18,9 @@ struct FlightControlActuationSystemConfig
 	FlightControlAxisConfig rudder;
 };
 
+/// @brief 驗證三軸的行程、速率與延遲參數皆為有限正值。
 void validate_flight_control_actuation_system_config(const FlightControlActuationSystemConfig& config);
+/// @brief 取得本模組的三軸預設致動器設定。
 const FlightControlActuationSystemConfig& fck1c_flight_control_actuation_system_config();
 }
 }

@@ -28,6 +28,7 @@ struct ControlLawFixture
 	TestFiles::TemporaryDirectory root{ "clw" };
 	std::vector<Configuration::Diagnostic> diagnostics;
 
+	/// @brief 建立暫存設定目錄與收集載入診斷的回呼。
 	ControlLawFixture()
 	{
 		if (!root.valid())
@@ -40,11 +41,13 @@ struct ControlLawFixture
 		                          });
 	}
 
+	/// @brief 清除測試使用的共用設定環境。
 	~ControlLawFixture()
 	{
 		Configuration::shutdown();
 	}
 
+	/// @brief 將三個軸的 JSONC 設定片段組成控制律檔案，未指定的軸使用等比例映射。
 	void write(const char* pitch, const char* roll = kIdentityAxis, const char* yaw = kIdentityAxis)
 	{
 		const std::string source =
@@ -53,6 +56,7 @@ struct ControlLawFixture
 	}
 };
 
+/// @brief 驗證等比例映射保留各軸輸入的正負號且不產生限幅。
 void test_identity_mapping_and_axis_signs(Tests::Context& tests)
 {
 	ControlLawFixture fixture;
@@ -68,6 +72,8 @@ void test_identity_mapping_and_axis_signs(Tests::Context& tests)
 	const std::array<std::array<double, 3>, 4> inputs = {
 		{ { { 0.0, 0.0, 0.0 } }, { { 1.0, 1.0, 1.0 } }, { { -1.0, -1.0, -1.0 } }, { { 0.25, -0.5, 0.75 } } }
 	};
+
+	// 對中立、行程端點及混合輸入逐一核對各軸映射
 	for (const auto& input : inputs)
 	{
 		io.input.pilot_control.pitch_axis_normalized = input[0];
@@ -85,6 +91,7 @@ void test_identity_mapping_and_axis_signs(Tests::Context& tests)
 	TEST_EXPECT(tests, fixture.diagnostics.empty());
 }
 
+/// @brief 驗證查表內插、各軸增益與俯仰需求限幅，並確認中立輸入清除限幅旗標。
 void test_curve_gain_and_output_limit(Tests::Context& tests)
 {
 	ControlLawFixture fixture;
@@ -107,6 +114,7 @@ void test_curve_gain_and_output_limit(Tests::Context& tests)
 	TEST_EXPECT_NEAR(tests, io.output.actuator_command.rudder_demand_normalized, 0.0, kTolerance);
 	TEST_EXPECT(tests, !data.state.direct_mapping.pitch.limited);
 
+	// 以行程端點觸發俯仰輸出的正負限幅
 	for (double input : { -1.0, 1.0 })
 	{
 		io.input.pilot_control.pitch_axis_normalized = input;
@@ -126,6 +134,7 @@ void test_curve_gain_and_output_limit(Tests::Context& tests)
 	TEST_EXPECT(tests, !data.state.direct_mapping.pitch.limited);
 }
 
+/// @brief 驗證越界輸入取得端點需求，非有限輸入取得中立需求。
 void test_input_limits_and_nonfinite_neutral(Tests::Context& tests)
 {
 	ControlLawFixture fixture;
@@ -145,6 +154,7 @@ void test_input_limits_and_nonfinite_neutral(Tests::Context& tests)
 	TEST_EXPECT_NEAR(tests, io.output.actuator_command.differential_flaperon_demand_normalized, -1.0, kTolerance);
 	TEST_EXPECT_NEAR(tests, io.output.actuator_command.rudder_demand_normalized, 0.0, kTolerance);
 
+	// 確認正負無窮大同樣取得中立需求
 	io.input.pilot_control.pitch_axis_normalized = std::numeric_limits<double>::infinity();
 	io.input.pilot_control.roll_axis_normalized = -std::numeric_limits<double>::infinity();
 	laws.step(std::chrono::nanoseconds{ 0 }, 1.0 / 64.0);
@@ -152,6 +162,7 @@ void test_input_limits_and_nonfinite_neutral(Tests::Context& tests)
 	TEST_EXPECT_NEAR(tests, io.output.actuator_command.differential_flaperon_demand_normalized, 0.0, kTolerance);
 }
 
+/// @brief 驗證無效俯仰設定會帶著來源檔名及完整欄位路徑回報。
 void test_invalid_axis_configuration_reports_field(Tests::Context& tests)
 {
 	ControlLawFixture fixture;
@@ -175,6 +186,7 @@ void test_invalid_axis_configuration_reports_field(Tests::Context& tests)
 		                                 { R"({"gain":1,"curve":[[-1,-1],[0,0.1],[1,1]]})", "/curve/1/1" },
 		                                 { R"({"gain":1,"curve":[[-1,1],[0,0],[1,1]]})", "/curve/0/1" },
 		                                 { R"({"gain":1,"curve":[[-1,-1],[0,0],[1,1.1]]})", "/curve/2/1" } };
+	// 逐項載入無效設定並核對診斷欄位
 	for (const auto& invalid : invalid_axes)
 	{
 		fixture.write(invalid.source);

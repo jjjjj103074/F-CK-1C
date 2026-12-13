@@ -50,11 +50,13 @@ void FrameInputCollector::publish_body_kinematics(const Core::BodyKinematicsInpu
 
 bool FrameInputCollector::publish_suspension(const Core::SuspensionFeedbackInput& sample)
 {
+	// 拒絕超出範圍的輪位
 	if (sample.index < 0 || static_cast<std::size_t>(sample.index) >= Core::kFrameSuspensionWheelCount)
 	{
 		return false;
 	}
 
+	// 更新該輪的懸吊回饋與可用狀態
 	const std::size_t index = static_cast<std::size_t>(sample.index);
 	std::lock_guard<std::mutex> lock(mutex_);
 	latest_.suspension[index] = sample;
@@ -73,12 +75,14 @@ Core::FrameInput FrameInputCollector::snapshot(double dt_s)
 	Core::FrameInput result;
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
+		// 複製輸入與可用狀態
 		result = latest_;
-		// Suspension availability means "received for this simulation frame".
-		// Keep the last sample values, but consume their freshness atomically so
-		// GroundInteraction can select DCS feedback or fallback per wheel.
+
+		// 重設各輪懸吊樣本的更新標記
 		latest_.availability.suspension.fill(false);
 	}
+
+	// 填入模擬步長
 	result.dt_s = dt_s;
 	return result;
 }

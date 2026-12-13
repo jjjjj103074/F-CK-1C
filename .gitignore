@@ -1,10 +1,10 @@
 # F-CK-1C / EFM 專案 .gitignore
 
-# Node.js（開發工具用，不進 git）
+# Node.js 開發工具與本機暫存
 node_modules/
 npm-debug.log*
 
-# Windows / Editor
+# Windows 與編輯器產生的檔案
 Thumbs.db
 Desktop.ini
 .vscode/*
@@ -12,7 +12,7 @@ Desktop.ini
 !.vscode/extensions.json
 .codex/
 .claude/
-# Share only the selected Claude skill entry points; keep local settings ignored.
+# 保留指定的 Claude 技能入口
 !/.claude/
 /.claude/*
 !/.claude/skills/
@@ -57,7 +57,7 @@ Desktop.ini
 **/*.lastbuildstate
 **/*.log
 
-# EFM source 專案內的建置複製輸出
+# EFM 建置後複製到原始碼目錄的產物
 src/efm/bin/
 
 # 暫存 / 備份檔
@@ -67,11 +67,15 @@ src/efm/bin/
 *.original.*
 *.pretrim*
 temp/
-# 本機測試與研究輸出；專案文件與航空研究來源位於 docs/
+
+
+# 本機測試與研究輸出
 /.tmp/
 /tmp/
 /output/
-# Aviation reference library: local-only assets and rebuildable search data.
+
+
+# 航空參考庫的本機資料與可重建索引
 /docs/reference-library/**/local/
 /docs/reference-library/generated/
 cache/
@@ -82,27 +86,19 @@ generated_audio/
 local_tools/
 local_docs/
 
-# 本地備份資料夾（如需提交請註解掉）
+# 本機基準備份
 baseline_original/
 
-# 若 LIST/API_KEY.txt 是個人敏感金鑰，取消下一行註解
+# 本機 API 金鑰檔
 LIST/API_KEY.txt
 
 # 本地建置或打包用資料夾
 dist/
 
-# 大型資源
-# Shapes
-# Textures
-# Liveries
-
-# ----------------------------
-# EFM 需求：DCS 執行時需要 bin/F-CK-1C_EFM.dll
-# 因此保留此檔案追蹤，其餘 bin 內容忽略
-# ----------------------------
+# 保留 DCS 執行需要的 EFM DLL
 bin/*
 !bin/F-CK-1C_EFM.dll
 
-# Ignore temporary trash for Shapes cleaning
+# 模型清理用的暫存資料
 Shapes/trash/
 Shapes/trash/*

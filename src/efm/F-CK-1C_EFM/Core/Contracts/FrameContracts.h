@@ -61,10 +61,8 @@ struct WorldKinematicsInput
 	Quaternion orientation;
 };
 
-// Core local-body convention, preserved from the DCS EFM callback:
-// +x/right roll, +z/nose-up pitch, +y/nose-left yaw. Angles are radians,
-// angular rates are rad/s, and angular accelerations are rad/s^2. Aviation
-// heading is a separate clockwise-positive magnetic observation.
+/// @brief 機體軸的角速率（rad/s）與角加速度（rad/s²）。
+/// X 軸以右滾為正，Z 軸以抬頭為正，Y 軸以左偏航為正。磁航向另以順時針為正。
 struct BodyAngularKinematicsInput
 {
 	double roll_acceleration_rad_s2 = 0.0;
@@ -112,12 +110,14 @@ struct MassDelta
 	Common::Vec3 moment_of_inertia_delta_kg_m2;
 };
 
+/// @brief 質量差值及是否有差值可供取用。
 struct MassDeltaResult
 {
 	bool available = false;
 	MassDelta delta;
 };
 
+/// @brief 飛行輸入各資料分區的可用旗標。懸吊旗標逐輪表示該幀收到回饋。
 struct FrameDataAvailability
 {
 	bool atmosphere = false;
@@ -128,6 +128,7 @@ struct FrameDataAvailability
 	std::array<bool, kFrameSuspensionWheelCount> suspension = {};
 };
 
+/// @brief 單幀模擬步長、各類飛行輸入與駕駛艙觀測的快照。
 struct FrameInput
 {
 	double dt_s = 0.0;
@@ -163,6 +164,7 @@ struct FlightOutput
 	double yaw_rate_rad_s = 0.0;
 };
 
+/// @brief 機體軸合力（N）、合力矩（N·m）及作為作用點的質心（m）。
 struct ForceMomentOutput
 {
 	Common::Vec3 force_body_n;
@@ -232,6 +234,7 @@ struct PropulsionDiagnosticsOutput
 	bool thrust_cut_requested = false;
 };
 
+/// @brief 單幀運算完成後向接入層提供的飛行及系統快照。
 struct FrameOutput
 {
 	double simulation_time_s = 0.0;

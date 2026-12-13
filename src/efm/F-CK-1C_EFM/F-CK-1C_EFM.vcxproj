@@ -58,6 +58,8 @@
       </Command>
     </PreBuildEvent>
   </ItemDefinitionGroup>
+
+  <!-- DLL 與原生測試共用核心來源和系統目錄 -->
   <Import Project="..\EfmCore.props" />
   <ItemGroup>
     <None Include="ReadMe.txt" />

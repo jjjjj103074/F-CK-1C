@@ -1,3 +1,4 @@
+# 驗證指定儲存庫的 DCS 命令與座艙參數目錄，生成四個 C++ 與 Lua 檔案
 param(
     [string]$RepoRoot = ''
 )
@@ -5,6 +6,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# 自訂命令識別碼範圍
 $customCommandMinimum = 3000
 $customCommandMaximum = 3999
 $validRoutes = @('efm', 'bridge', 'cockpit')
@@ -36,6 +38,7 @@ $validUnits = @(
 )
 $utf8NoBom = [Text.UTF8Encoding]::new($false)
 
+# 回傳指定或由腳本位置推得的儲存庫絕對路徑
 function Resolve-RepositoryRoot {
     param([string]$RequestedRoot)
 
@@ -45,6 +48,7 @@ function Resolve-RepositoryRoot {
     return [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 }
 
+# 檢查名稱是否為有效識別碼，失敗時回報指定類別與名稱
 function Assert-Symbol {
     param(
         [string]$Name,
@@ -56,6 +60,7 @@ function Assert-Symbol {
     }
 }
 
+# 檢查指定值未出現在索引中，重複時回報衝突對象
 function Assert-Unique {
     param(
         [hashtable]$Seen,
@@ -68,6 +73,7 @@ function Assert-Unique {
     }
 }
 
+# 檢查有提供的選用欄位是否含實際文字
 function Assert-OptionalText {
     param(
         [object]$Value,
@@ -79,6 +85,7 @@ function Assert-OptionalText {
     }
 }
 
+# 回傳指定屬性的值，屬性缺少時回傳空值
 function Get-OptionalProperty {
     param(
         [object]$Value,
@@ -92,6 +99,7 @@ function Get-OptionalProperty {
     return $property.Value
 }
 
+# 驗證自訂命令識別碼、範圍與路由，回傳名稱至識別碼的對照表
 function Test-CommandCatalog {
     param([object[]]$Commands)
 
@@ -116,6 +124,7 @@ function Test-CommandCatalog {
     return $names
 }
 
+# 驗證忽略的 DCS 命令識別碼及理由，回傳名稱至識別碼的對照表
 function Test-IgnoredCommandCatalog {
     param([object[]]$Commands)
 
@@ -139,6 +148,7 @@ function Test-IgnoredCommandCatalog {
     return $names
 }
 
+# 驗證自訂座艙參數的識別碼、存取方向、單位與責任欄位
 function Test-CockpitParameterCatalog {
     param([object[]]$Parameters)
 
@@ -171,6 +181,7 @@ function Test-CockpitParameterCatalog {
     }
 }
 
+# 驗證原始 DCS 參數的必要描述，並檢查參數值與自訂項目無衝突
 function Test-RawParameterCatalog {
     param(
         [object[]]$Parameters,
@@ -179,6 +190,8 @@ function Test-RawParameterCatalog {
 
     $names = @{}
     $values = @{}
+
+    # 保留自訂參數的值供重複檢查
     foreach ($custom in $CustomParameters) {
         $values[[string]$custom.value] = [string]$custom.name
     }
@@ -219,6 +232,7 @@ function Test-RawParameterCatalog {
     }
 }
 
+# 將指定值轉成 C++ 字串常值，空值轉成 nullptr
 function Convert-ToCppText {
     param([object]$Value)
 
@@ -228,6 +242,7 @@ function Convert-ToCppText {
     return '"' + ([string]$Value).Replace('\', '\\').Replace('"', '\"') + '"'
 }
 
+# 由自訂與忽略命令生成 C++ 常數與命令路由表的文字行
 function New-CommandCppLines {
     param(
         [object[]]$Commands,
@@ -268,6 +283,7 @@ function New-CommandCppLines {
     return $lines.ToArray()
 }
 
+# 由自訂與忽略命令生成 Lua 命令查找表的文字行
 function New-CommandLuaLines {
     param(
         [object[]]$Commands,
@@ -289,6 +305,7 @@ function New-CommandLuaLines {
     return $lines.ToArray()
 }
 
+# 以自訂座艙參數的存取及責任欄位建立 C++ 目錄項目文字行
 function New-CppParameterEntries {
     param([object[]]$Parameters)
 
@@ -303,6 +320,7 @@ function New-CppParameterEntries {
     }
 }
 
+# 以原始 DCS 參數描述建立 C++ 目錄項目文字行
 function New-RawCppParameterEntries {
     param([object[]]$Parameters)
 
@@ -319,6 +337,7 @@ function New-RawCppParameterEntries {
     }
 }
 
+# 生成 C++ 自訂及原始 DCS 座艙參數的常數與目錄內容
 function New-CockpitCppLines {
     param(
         [object[]]$Parameters,
@@ -357,6 +376,7 @@ function New-CockpitCppLines {
     return $lines.ToArray()
 }
 
+# 生成 Lua 自訂及原始 DCS 座艙參數的名稱對照表
 function New-CockpitLuaLines {
     param(
         [object[]]$Parameters,
@@ -378,6 +398,7 @@ function New-CockpitLuaLines {
     return $lines.ToArray()
 }
 
+# 核對指定 Lua 檔的自訂及原始 DCS 命令引用是否存在於查找表
 function Test-LuaCommandReferencesInFile {
     param(
         [IO.FileInfo]$File,
@@ -400,6 +421,7 @@ function Test-LuaCommandReferencesInFile {
     }
 }
 
+# 掃描指定儲存庫的座艙及輸入 Lua 檔並核對命令引用
 function Test-LuaCommandReferences {
     param(
         [string]$Root,
@@ -415,6 +437,7 @@ function Test-LuaCommandReferences {
     }
 }
 
+# 將生成的文字行以 UTF-8 及 CRLF 寫入指定路徑
 function Write-GeneratedFile {
     param(
         [string]$Path,
@@ -432,6 +455,7 @@ if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) {
     throw "Command ID source not found: $sourcePath"
 }
 
+# 載入並核對命令與參數目錄
 $document = Get-Content -LiteralPath $sourcePath -Raw | ConvertFrom-Json
 $commands = @($document.commands)
 $ignoredCommands = @($document.efm_ignored_dcs_commands)
@@ -442,6 +466,7 @@ $ignoredNames = Test-IgnoredCommandCatalog $ignoredCommands
 Test-CockpitParameterCatalog $parameters
 Test-RawParameterCatalog $rawParameters $parameters
 
+# 組合 C++ 及 Lua 產物內容
 $commandCpp = [Collections.Generic.List[string]](
     [string[]](New-CommandCppLines $commands $ignoredCommands))
 $commandLua = [Collections.Generic.List[string]](
@@ -459,4 +484,6 @@ Write-GeneratedFile (
     Join-Path $resolvedRoot 'src\efm\F-CK-1C_EFM\DcsIds\CockpitParams.g.h') $cockpitCpp
 Write-GeneratedFile (
     Join-Path $resolvedRoot 'Cockpit\Scripts\generated\CockpitParams.g.lua') $cockpitLua
+
+# 核對座艙及輸入腳本的命令引用
 Test-LuaCommandReferences $resolvedRoot $commandNames $ignoredNames

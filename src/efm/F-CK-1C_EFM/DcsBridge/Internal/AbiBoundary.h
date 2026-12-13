@@ -8,6 +8,7 @@ namespace Internal
 {
 class EventLog;
 
+/// @brief 回報 DLL 匯出回呼擷取的例外。取得事件日誌時先嘗試寫入，否則輸出至除錯器。
 void report_abi_exception(const char* callback, const std::exception_ptr& exception, EventLog* event_log) noexcept;
 }
 }

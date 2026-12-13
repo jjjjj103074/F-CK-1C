@@ -6,6 +6,7 @@
 
 namespace
 {
+/// @brief DCS 損傷元件索引與核心損傷區段的對照資料。
 struct DamageBinding
 {
 	int dcs_element;
@@ -13,6 +14,7 @@ struct DamageBinding
 	std::size_t segment;
 };
 
+// 機翼、尾翼、引擎及起落架的損傷區段映射
 constexpr DamageBinding kDamageBindings[] = {
 	{ DcsIds::Damage::LeftWing[0], Core::DamageArea::LeftWing, 0 },
 	{ DcsIds::Damage::LeftWing[1], Core::DamageArea::LeftWing, 1 },

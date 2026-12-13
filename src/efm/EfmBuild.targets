@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- 對自有來源嚴格檢查警告並排除第三方標頭 -->
   <ItemDefinitionGroup>
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
@@ -9,6 +10,8 @@
       <AdditionalOptions>/external:I"$(EfmRepoRoot)\src\efm\F-CK-1C_EFM\ThirdParty" %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
   </ItemDefinitionGroup>
+
+  <!-- 依建置選項啟用 C++ 靜態分析 -->
   <ItemDefinitionGroup Condition="'$(RunCodeAnalysis)' == 'true' Or '$(RunCodeAnalysisOnce)' == 'true'">
     <ClCompile>
       <EnablePREfast>true</EnablePREfast>
@@ -23,6 +26,8 @@
            Text="找不到配方指定的 C++ 分析規則集：$(CodeAnalysisRuleSet)。" />
     <SetEnv Name="Esp.Extensions" Value="CppCoreCheck.dll" Prefix="false" />
   </Target>
+
+  <!-- 建置前驗證工具鏈版本與參數來源 -->
   <Target Name="ValidateEfmBuildProfile" BeforeTargets="PrepareForBuild">
     <Error Condition="'$(Configuration)|$(Platform)' != 'Release|x64'"
            Text="請使用 Release|x64 建置 EFM。" />

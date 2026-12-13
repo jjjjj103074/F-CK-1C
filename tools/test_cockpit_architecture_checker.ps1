@@ -1,3 +1,4 @@
+# 在暫存副本驗證座艙架構檢查器接受有效來源並拒絕違規案例
 param(
     [string]$RepoRoot = ''
 )
@@ -13,6 +14,7 @@ $resolvedRoot = if ($RepoRoot) {
 $checker = Join-Path $resolvedRoot 'tools\check_cockpit_architecture.ps1'
 $utf8NoBom = [Text.UTF8Encoding]::new($false)
 
+# 複製座艙、輸入映射、參數目錄及 C++ 寫入來源至指定測試目錄
 function Copy-CheckerFixture {
     param([string]$Root)
 
@@ -48,12 +50,14 @@ function Copy-CheckerFixture {
     }
 }
 
+# 對指定測試根目錄執行座艙架構檢查
 function Invoke-FixtureChecker {
     param([string]$Root)
 
     & $checker -RepoRoot $Root | Out-Null
 }
 
+# 套用測試資料並核對檢查器拒絕時的訊息
 function Assert-Rejected {
     param(
         [scriptblock]$Arrange,
@@ -78,8 +82,11 @@ $temporaryRoot = [IO.Path]::GetFullPath(
     (Join-Path ([IO.Path]::GetTempPath()) (
         'fck1c_cockpit_architecture_' + [Guid]::NewGuid())))
 try {
+    # 建立並驗證未修改的測試資料
     Copy-CheckerFixture $temporaryRoot
     Invoke-FixtureChecker $temporaryRoot
+
+    # 驗證對已登錄原始 DCS 參數的引用
     $rawReferenceScript = Join-Path (
         $temporaryRoot) 'Cockpit\Scripts\RawReference.lua'
     [IO.File]::WriteAllText(
@@ -88,6 +95,8 @@ try {
         $utf8NoBom)
     Invoke-FixtureChecker $temporaryRoot
     Remove-Item -LiteralPath $rawReferenceScript -Force
+
+    # 驗證重複的 Lua 參數寫入來源遭拒
     $duplicateLuaWriter = Join-Path $temporaryRoot 'Cockpit\Scripts\DuplicateWriter.lua'
     Assert-Rejected {
         [IO.File]::WriteAllText(
@@ -98,6 +107,7 @@ try {
     Remove-Item -LiteralPath $duplicateLuaWriter -Force
     Invoke-FixtureChecker $temporaryRoot
 
+    # 驗證 C++ 參數寫入邊界
     $badWriter = Join-Path (
         $temporaryRoot) 'src\efm\F-CK-1C_EFM\DcsBridge\Internal\BadWriter.cpp'
     Assert-Rejected {
@@ -117,6 +127,7 @@ try {
     } 'Direct cockpit numeric update API is forbidden' $temporaryRoot
     Remove-Item -LiteralPath $badWriter -Force
 
+    # 驗證模擬器接口失敗時的資料發布契約
     $weaponSystem = Join-Path (
         $temporaryRoot) 'Cockpit\Scripts\Systems\weapon_system.lua'
     $originalWeaponSystem = [IO.File]::ReadAllText($weaponSystem)
@@ -134,6 +145,7 @@ try {
         $originalWeaponSystem,
         $utf8NoBom)
 
+    # 驗證參數目錄與 Lua 介面限制
     $badScript = Join-Path $temporaryRoot 'Cockpit\Scripts\Bad.lua'
     Assert-Rejected {
         [IO.File]::WriteAllText(
@@ -151,6 +163,7 @@ try {
     } 'create_sound_host is used outside its adapter' $temporaryRoot
     Remove-Item -LiteralPath $badScript -Force
 
+    # 驗證裝置識別與檔案所有權
     $devicesPath = Join-Path $temporaryRoot 'Cockpit\Scripts\devices.lua'
     $devices = [IO.File]::ReadAllText($devicesPath).Replace('Gear = 1', 'Gear = 10')
     Assert-Rejected {
@@ -175,6 +188,7 @@ try {
             $utf8NoBom)
     } 'Removed cockpit device file was restored' $temporaryRoot
 
+    # 驗證除錯頁顯示行為與文字區塊配置
     $debugPage = Join-Path (
         $temporaryRoot) 'Cockpit\Scripts\DebugIndicator\DebugIndicator_page.lua'
     $originalDebugPage = [IO.File]::ReadAllText($debugPage)
@@ -197,6 +211,7 @@ try {
     } 'six text-block' $temporaryRoot
     [IO.File]::WriteAllText($debugPage, $originalDebugPage, $utf8NoBom)
 
+    # 驗證除錯顯示與自動駕駛輸入的按下值
     $debugKeyboard = Join-Path (
         $temporaryRoot) 'Input\F-CK-1C\keyboard\default.lua'
     $originalDebugKeyboard = [IO.File]::ReadAllText($debugKeyboard)
@@ -228,6 +243,7 @@ try {
         $originalDebugKeyboard,
         $utf8NoBom)
 
+    # 驗證顯示器使用磁航向資料
     $hmcsSystem = Join-Path (
         $temporaryRoot) 'Cockpit\Scripts\Systems\hmcs_system.lua'
     $originalHmcsSystem = [IO.File]::ReadAllText($hmcsSystem)
@@ -245,6 +261,7 @@ try {
         $originalHmcsSystem,
         $utf8NoBom)
 
+    # 驗證除錯顯示在螢幕座標註冊
     $deviceInit = Join-Path $temporaryRoot 'Cockpit\Scripts\device_init.lua'
     $originalDeviceInit = [IO.File]::ReadAllText($deviceInit)
     Assert-Rejected {

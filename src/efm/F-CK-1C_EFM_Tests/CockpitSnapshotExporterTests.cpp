@@ -10,6 +10,7 @@ namespace
 {
 constexpr double kTolerance = 1e-9;
 
+/// @brief 核對已發布快照的可用旗標、版本與模擬時間，以及未設定輸出值。
 void test_snapshot_envelope_is_exported(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -26,9 +27,12 @@ void test_snapshot_envelope_is_exported(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, cockpit.value(DcsIds::CockpitParams::MaxPowerSwitch), 0.0, kTolerance);
 }
 
+/// @brief 確認同一個缺失參數只回報一次錯誤，參數恢復後回報恢復事件。
 void test_missing_parameter_reports_once_then_recovers(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
+
+	// 停用版本參數以核對錯誤事件
 	cockpit.set_available(DcsIds::CockpitParams::CockpitSnapshotRevision, false);
 	DcsBridge::Internal::CockpitSnapshotExporter exporter(cockpit.api());
 	Core::CockpitSnapshot snapshot;
@@ -44,6 +48,8 @@ void test_missing_parameter_reports_once_then_recovers(Tests::Context& context)
 	                std::strcmp(events.items[0].parameter_name, DcsIds::CockpitParams::CockpitSnapshotRevision) == 0);
 	TEST_EXPECT(context, events.items[0].type == DcsBridge::Internal::CockpitParameterEventType::Error);
 	TEST_EXPECT(context, exporter.export_snapshot(snapshot).count == 0);
+
+	// 恢復版本參數並檢查恢復事件
 	cockpit.set_available(DcsIds::CockpitParams::CockpitSnapshotRevision, true);
 	events = exporter.export_snapshot(snapshot);
 	TEST_EXPECT(context, events.count == 1);
@@ -54,6 +60,7 @@ void test_missing_parameter_reports_once_then_recovers(Tests::Context& context)
 	TEST_EXPECT(context, events.items[0].type == DcsBridge::Internal::CockpitParameterEventType::Recovery);
 }
 
+/// @brief 確認重設匯出器會清除錯誤發報狀態，使同一缺失可再次回報。
 void test_reset_restarts_error_reporting(Tests::Context& context)
 {
 	Tests::FakeCockpitParameters cockpit;
@@ -61,6 +68,8 @@ void test_reset_restarts_error_reporting(Tests::Context& context)
 	DcsBridge::Internal::CockpitSnapshotExporter exporter(cockpit.api());
 	TEST_EXPECT(context, exporter.export_snapshot({}).count == 1);
 	TEST_EXPECT(context, exporter.export_snapshot({}).count == 0);
+
+	// 重設去重狀態後驗證錯誤可再次發報
 	exporter.reset();
 	TEST_EXPECT(context, exporter.export_snapshot({}).count == 1);
 }

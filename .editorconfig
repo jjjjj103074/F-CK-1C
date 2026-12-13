@@ -15,5 +15,6 @@ indent_style = tab
 indent_size = 4
 tab_width = 4
 
+# 保留 Markdown 硬換行使用的行尾空白
 [*.md]
 trim_trailing_whitespace = false

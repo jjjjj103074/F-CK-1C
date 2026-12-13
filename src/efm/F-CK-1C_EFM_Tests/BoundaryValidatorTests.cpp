@@ -35,6 +35,7 @@ public:
 	DcsBridge::Internal::EfmEventReporter reporter;
 };
 
+/// @brief 確認拒絕無效大氣資料時保留最後一筆有效快照，並記錄拒絕原因。
 void test_invalid_sample_preserves_latest(Tests::Context& context)
 {
 	ValidationFixture fixture;
@@ -44,12 +45,16 @@ void test_invalid_sample_preserves_latest(Tests::Context& context)
 	valid.density_kg_m3 = kOriginalDensity;
 	TEST_EXPECT(context, DcsBridge::Internal::validate_atmosphere_input(valid, fixture.reporter));
 	collector.publish_atmosphere(valid);
+
+	// 嘗試發布密度無效的樣本
 	Core::AtmosphereInput invalid = valid;
 	invalid.density_kg_m3 = std::numeric_limits<double>::quiet_NaN();
 	if (DcsBridge::Internal::validate_atmosphere_input(invalid, fixture.reporter))
 	{
 		collector.publish_atmosphere(invalid);
 	}
+
+	// 確認快照保留最後有效的密度
 	const Core::FrameInput snapshot = collector.snapshot(kFrameDt);
 	TEST_EXPECT_NEAR(context, snapshot.atmosphere.density_kg_m3, kOriginalDensity, 0.0);
 	const std::string log = TestFiles::read_text_while_open(fixture.root.path() / "log" / "fck1c_efm.log");
@@ -58,6 +63,7 @@ void test_invalid_sample_preserves_latest(Tests::Context& context)
 	                std::string::npos);
 }
 
+/// @brief 確認影格時長只接受有限正值。
 void test_frame_dt_contract(Tests::Context& context)
 {
 	TEST_EXPECT(context, DcsBridge::Internal::is_valid_frame_dt(kFrameDt));
@@ -67,6 +73,7 @@ void test_frame_dt_contract(Tests::Context& context)
 	TEST_EXPECT(context, !DcsBridge::Internal::is_valid_frame_dt(std::numeric_limits<double>::infinity()));
 }
 
+/// @brief 檢查各種具型別的橋接輸入拒絕非有限資料。
 void test_invalid_typed_inputs_are_rejected(Tests::Context& context)
 {
 	ValidationFixture fixture;
@@ -91,6 +98,7 @@ void test_invalid_typed_inputs_are_rejected(Tests::Context& context)
 	TEST_EXPECT(context, !DcsBridge::Internal::validate_damage_input(infinity, fixture.reporter));
 }
 
+/// @brief 確認完整度只接受零到一的閉區間，並記錄超出範圍的值。
 void test_damage_integrity_range(Tests::Context& context)
 {
 	ValidationFixture fixture;
@@ -107,6 +115,7 @@ void test_damage_integrity_range(Tests::Context& context)
 	                     "value=1.1000000000000001 expected=[0,1]") != std::string::npos);
 }
 
+/// @brief 建立用於邊界驗證的有效懸吊回饋。
 ed_fm_suspension_info make_suspension_info()
 {
 	ed_fm_suspension_info info = {};
@@ -115,6 +124,7 @@ ed_fm_suspension_info make_suspension_info()
 	return info;
 }
 
+/// @brief 確認無效懸吊回饋不會覆蓋已收集的輪位資料。
 void test_suspension_rejection_preserves_latest(Tests::Context& context)
 {
 	ValidationFixture fixture;
@@ -127,18 +137,23 @@ void test_suspension_rejection_preserves_latest(Tests::Context& context)
 	                               info.integrity_factor,
 	                               info.struct_compression,
 	                               info.wheel_speed_X });
+
+	// 拒絕無效壓縮量並保留有效回饋
 	info.struct_compression = std::numeric_limits<double>::quiet_NaN();
 	TEST_EXPECT(context, !DcsBridge::Internal::validate_suspension_feedback(0, &info, fixture.reporter));
 	const Core::FrameInput snapshot = collector.snapshot(kFrameDt);
 	TEST_EXPECT_NEAR(context, snapshot.suspension[0].compression_m, kOriginalCompression, 0.0);
 }
 
+/// @brief 驗證懸吊索引與指標，以及繪圖緩衝區的指標與大小。
 void test_invalid_pointer_and_index_are_rejected(Tests::Context& context)
 {
 	ValidationFixture fixture;
 	ed_fm_suspension_info info = make_suspension_info();
 	TEST_EXPECT(context, !DcsBridge::Internal::validate_suspension_feedback(-1, &info, fixture.reporter));
 	TEST_EXPECT(context, !DcsBridge::Internal::validate_suspension_feedback(0, nullptr, fixture.reporter));
+
+	// 驗證繪圖引數的指標與容量條件
 	std::array<EdDrawArgument, 1> draw_args = {};
 	TEST_EXPECT(context,
 	            !DcsBridge::Internal::validate_draw_args_buffer(draw_args.data(), draw_args.size(), fixture.reporter));
@@ -150,6 +165,7 @@ void test_invalid_pointer_and_index_are_rejected(Tests::Context& context)
 	TEST_EXPECT(context, DcsBridge::Internal::validate_draw_args_buffer(valid.data(), valid.size(), fixture.reporter));
 }
 
+/// @brief 確認模擬事件拒絕非有限參數，並記錄出錯欄位。
 void test_simulation_event_numeric_input(Tests::Context& context)
 {
 	ValidationFixture fixture;

@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <limits>
 
-// Formatting helpers used only by the DCSBridge event reporter and its tests.
+// DCS 橋接層的事件訊息格式化函式
 namespace Diagnostics
 {
 struct DiagnosticOutput
@@ -38,6 +38,7 @@ struct SuspensionFeedbackError
 	bool null_info = false;
 };
 
+/// @brief 將損傷元件索引、完整度與無敵狀態格式化到診斷緩衝區。
 inline void format_damage_event(const DiagnosticOutput& output, const DamageEventSnapshot& snapshot)
 {
 	snprintf(output.data,
@@ -48,6 +49,7 @@ inline void format_damage_event(const DiagnosticOutput& output, const DamageEven
 	         snapshot.invincible ? 1 : 0);
 }
 
+/// @brief 將回呼名稱、生命週期狀態及可選參數格式化到診斷緩衝區。
 inline void format_callback_lifecycle_error(const DiagnosticOutput& output, const CallbackLifecycleError& error)
 {
 	if (error.parameter_name != nullptr)
@@ -64,6 +66,7 @@ inline void format_callback_lifecycle_error(const DiagnosticOutput& output, cons
 	snprintf(output.data, output.capacity, "callback=%s invalid lifecycle state=%s", error.callback, error.state);
 }
 
+/// @brief 將無效模擬步長以可往返的有效位數寫入診斷緩衝區。
 inline void format_invalid_frame_dt_error(const DiagnosticOutput& output, const InvalidFrameDtError& error)
 {
 	constexpr int kRoundTripDoubleDigits = std::numeric_limits<double>::max_digits10;
@@ -74,6 +77,7 @@ inline void format_invalid_frame_dt_error(const DiagnosticOutput& output, const 
 	         error.dt_s);
 }
 
+/// @brief 將無效懸吊回饋的輪位與空指標狀態寫入診斷緩衝區。
 inline void format_suspension_feedback_error(const DiagnosticOutput& output, const SuspensionFeedbackError& error)
 {
 	snprintf(output.data,

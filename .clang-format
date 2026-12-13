@@ -1,4 +1,4 @@
-# Shared style for authored C++. See docs/CPP_FORMATTING.md.
+# 自有 C++ 的共用排版設定
 BasedOnStyle: Microsoft
 Language: Cpp
 DisableFormat: false
@@ -16,6 +16,8 @@ BreakBeforeBraces: Allman
 NamespaceIndentation: None
 AccessModifierOffset: -4
 IndentCaseLabels: false
+
+# 換行時分開排版各個引數與參數
 BinPackArguments: false
 BinPackParameters: OnePerLine
 AllowAllArgumentsOnNextLine: false
@@ -27,6 +29,8 @@ AllowShortLambdasOnASingleLine: None
 DerivePointerAlignment: false
 PointerAlignment: Left
 ReferenceAlignment: Left
+
+# 保留 include 順序與手動分段
 SortIncludes: Never
 ReflowComments: Never
 FixNamespaceComments: false

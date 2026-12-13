@@ -26,8 +26,11 @@ void ParamExporter::observe(const Core::FrameOutput& output)
 double ParamExporter::read(unsigned index, const Core::FrameOutput& output)
 {
 	const std::lock_guard<std::mutex> lock(mutex_);
+	// 依既有可用紀錄解析參數，再納入此畫面的資料可用狀態
 	const ParamExportResult result = resolve_param(index, output, availability_history_);
 	observe_param_export_availability(availability_history_, output.availability);
+
+	// 依解析結果決定是否記錄診斷
 	switch (result.status)
 	{
 	case ParamExportStatus::Value:

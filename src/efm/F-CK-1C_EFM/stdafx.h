@@ -1,8 +1,8 @@
-// Precompiled header for Windows SDK includes.
+// Windows SDK 預編譯標頭
 
 #pragma once
 
 #include "targetver.h"
 
-#define WIN32_LEAN_AND_MEAN // Exclude rarely-used Windows headers.
+#define WIN32_LEAN_AND_MEAN // 精簡 Windows 標頭內容
 #include <windows.h>

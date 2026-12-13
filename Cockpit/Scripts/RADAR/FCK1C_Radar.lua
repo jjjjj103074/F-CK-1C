@@ -7,6 +7,7 @@ local radar = GetSelf()
 
 make_default_activity(update_time_step)
 
+-- DCS 雷達裝置使用的掃描 扇區及背景參數
 perfomance = {
     roll_compensation_limits = { math.rad(-180.0), math.rad(180.0) },
     pitch_compensation_limits = { math.rad(-45.0), math.rad(45.0) },
@@ -26,6 +27,7 @@ perfomance = {
     },
 }
 
+-- 在裝置更新時維持 DCS 雷達通電
 function update()
     radar:set_power(true)
 end

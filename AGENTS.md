@@ -68,6 +68,13 @@ proactively show relevant figures as required by that guide.
 The current foundation uses a manual workflow; do not assume search or ingestion
 commands, a database, or automated rights checks already exist.
 
+## Code and configuration comments
+
+Before editing first-party code or configuration, read and follow the
+[comment standard](docs/CODE_COMMENTS.md). Before completing the change, apply
+the [Standards check](docs/ai/change-review.md#standards-brief) to affected
+comments, including nearby comments and function declarations.
+
 ## C++ formatting
 
 When editing C++, read [the formatting guide](docs/CPP_FORMATTING.md).

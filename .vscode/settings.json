@@ -1,6 +1,5 @@
 {
-    // ─── Conventional Commits Extension ───────────────────────────────────────
-    // Keep this list in sync with commitlint.config.js → scope-enum
+    // 提交範圍須與 commitlint 的 scope-enum 一致
     "conventionalCommits.scopes": [
         "core",
         "efm",
@@ -9,9 +8,8 @@
         "tooling",
         "docs"
     ],
-    // Keep commit titles plain; types are enforced by commitlint/czg.
+    // 提交標題依 commitlint 格式輸入
     "conventionalCommits.gitmoji": false,
-    // ──────────────────────────────────────────────────────────────────────────
     "editor.formatOnSave": true,
     "editor.insertSpaces": true,
     "editor.tabSize": 4,
@@ -28,7 +26,8 @@
     "files.eol": "\r\n",
     "files.insertFinalNewline": true,
     "files.trimTrailingWhitespace": true,
-    // Use the same pinned native formatter as the CLI and Visual Studio.
+
+    // 共用命令列與 Visual Studio 鎖定的 clang-format
     "C_Cpp.formatting": "clangFormat",
     "C_Cpp.clang_format_style": "file",
     "C_Cpp.clang_format_fallbackStyle": "none",

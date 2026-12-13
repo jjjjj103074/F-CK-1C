@@ -17,6 +17,7 @@ struct SampleConfiguration
 	std::vector<double> values;
 };
 
+/// @brief 驗證根物件的 values 欄位並將陣列中的數值寫入測試設定。
 void read_configuration(const Configuration::Value& root, SampleConfiguration& result)
 {
 	root.object({ "values" });
@@ -28,6 +29,8 @@ void read_configuration(const Configuration::Value& root, SampleConfiguration& r
 struct ProgramFailureConfiguration
 {
 };
+
+/// @brief 拋出轉換邏輯錯誤以驗證載入器的例外傳遞。
 void read_configuration(const Configuration::Value&, ProgramFailureConfiguration&)
 {
 	throw std::logic_error("conversion defect");
@@ -36,15 +39,18 @@ void read_configuration(const Configuration::Value&, ProgramFailureConfiguration
 struct ResourceFailureConfiguration
 {
 };
+
+/// @brief 拋出記憶體配置錯誤以驗證載入器的例外傳遞。
 void read_configuration(const Configuration::Value&, ResourceFailureConfiguration&)
 {
 	throw std::bad_alloc();
 }
 
-/// @brief 在測試期間捕捉診斷，離開作用域時清除共用回呼。
+/// @brief 收集設定載入診斷並管理共用回呼的生命週期。
 class DiagnosticCapture final
 {
 public:
+	/// @brief 以指定的 FM 根目錄初始化設定載入器並接收診斷。
 	explicit DiagnosticCapture(const std::filesystem::path& root)
 	{
 		Configuration::initialize(root,
@@ -54,6 +60,7 @@ public:
 		                          });
 	}
 
+	/// @brief 結束設定載入器並清除共用診斷回呼。
 	~DiagnosticCapture()
 	{
 		Configuration::shutdown();
@@ -65,6 +72,7 @@ public:
 
 void run_configuration_loader_tests(Tests::Context& tests)
 {
+	// 建立測試設定檔所在的 FM 目錄
 	TestFiles::TemporaryDirectory root("cfg");
 	TEST_EXPECT(tests, root.valid());
 	if (!root.valid())
@@ -74,12 +82,14 @@ void run_configuration_loader_tests(Tests::Context& tests)
 	const auto file = fm / "LoaderTests.jsonc";
 	DiagnosticCapture capture(fm);
 
-	// 讀檔工具接受空內容與大小上限，原文是否為有效 JSONC 由解析器判斷。
+	// 驗證讀檔工具接受空內容及大小上限內的檔案
 	TestFiles::write_text(file, "");
 	TEST_EXPECT(tests, Configuration::Tools::read_file(file).empty());
 	constexpr std::size_t maximum_size = 16 * 1024 * 1024;
 	std::filesystem::resize_file(file, maximum_size);
 	TEST_EXPECT(tests, Configuration::Tools::read_file(file).size() == maximum_size);
+
+	// 驗證讀檔工具拒絕超過大小上限的檔案
 	std::filesystem::resize_file(file, maximum_size + 1);
 	bool oversized_file = false;
 	try
@@ -92,6 +102,8 @@ void run_configuration_loader_tests(Tests::Context& tests)
 		                 error.diagnostic().reason.find("16 MiB") != std::string::npos;
 	}
 	TEST_EXPECT(tests, oversized_file);
+
+	// 核對超限診斷的來源與回報內容
 	const auto oversized = Configuration::load<SampleConfiguration>("LoaderTests.jsonc");
 	TEST_EXPECT(tests, !oversized.succeeded());
 	TEST_EXPECT(tests, capture.diagnostics.size() == 1);
@@ -104,7 +116,7 @@ void run_configuration_loader_tests(Tests::Context& tests)
 	}
 	capture.diagnostics.clear();
 
-	// 工具錯誤保留操作名稱；load 補上來源並回報相同的完整診斷。
+	// 核對讀檔工具直接拋出的開啟錯誤
 	const auto missing_file = fm / "Missing.jsonc";
 	bool open_failure = false;
 	try
@@ -118,6 +130,8 @@ void run_configuration_loader_tests(Tests::Context& tests)
 	}
 	TEST_EXPECT(tests, open_failure);
 	TEST_EXPECT(tests, capture.diagnostics.empty());
+
+	// 核對載入器補齊來源的開啟診斷
 	const auto unresolved = Configuration::load<SampleConfiguration>("Missing.jsonc");
 	TEST_EXPECT(tests, !unresolved.succeeded());
 	TEST_EXPECT(tests, capture.diagnostics.size() == 1);
@@ -129,7 +143,7 @@ void run_configuration_loader_tests(Tests::Context& tests)
 	}
 	capture.diagnostics.clear();
 
-	// 註解中的二、三、四位元組 UTF-8 序列與設定資料都能正常載入。
+	// 驗證含多位元組 UTF-8 註解的設定檔可載入
 	TestFiles::write_text(file, "// UTF-8：é、繁體中文、\xf0\x9f\x98\x80\n{\"values\": [0, 1]}");
 	const auto loaded = Configuration::load<SampleConfiguration>("LoaderTests.jsonc");
 	TEST_EXPECT(tests, loaded.succeeded());
@@ -137,12 +151,14 @@ void run_configuration_loader_tests(Tests::Context& tests)
 		TEST_EXPECT(tests, loaded.value().values == std::vector<double>({ 0.0, 1.0 }));
 	TEST_EXPECT(tests, capture.diagnostics.empty());
 
-	// 路徑中的 .. 與副檔名不限制載入，解析後的文件必須位於 FM 內。
+	// 驗證指回 FM 內的上層相對路徑可載入
 	std::filesystem::create_directory(fm / "Nested");
 	const auto parent_path = Configuration::load<SampleConfiguration>("Nested/../LoaderTests.jsonc");
 	TEST_EXPECT(tests, parent_path.succeeded());
 	if (parent_path.succeeded())
 		TEST_EXPECT(tests, parent_path.value().values == std::vector<double>({ 0.0, 1.0 }));
+
+	// 驗證副檔名不限制設定載入
 	TestFiles::write_text(fm / "LoaderTests.txt", "{\"values\": [0, 1]}");
 	const auto other_extension = Configuration::load<SampleConfiguration>("LoaderTests.txt");
 	TEST_EXPECT(tests, other_extension.succeeded());
@@ -150,7 +166,7 @@ void run_configuration_loader_tests(Tests::Context& tests)
 		TEST_EXPECT(tests, other_extension.value().values == std::vector<double>({ 0.0, 1.0 }));
 	TEST_EXPECT(tests, capture.diagnostics.empty());
 
-	// 絕對路徑即使指向 FM 內仍被拒絕；相對路徑也不能解析至 FM 外。
+	// 拒絕指向 FM 內的絕對路徑
 	bool path_failure = false;
 	try
 	{
@@ -167,6 +183,8 @@ void run_configuration_loader_tests(Tests::Context& tests)
 	TEST_EXPECT(tests, !absolute_path.succeeded());
 	if (!absolute_path.succeeded())
 		TEST_EXPECT(tests, absolute_path.error().reason.find("絕對路徑") != std::string::npos);
+
+	// 拒絕指向 FM 外的相對路徑
 	TestFiles::write_text(root.path() / "Outside.jsonc", "{\"values\": [0, 1]}");
 	const auto outside_path = Configuration::load<SampleConfiguration>("../Outside.jsonc");
 	TEST_EXPECT(tests, !outside_path.succeeded());
@@ -175,7 +193,7 @@ void run_configuration_loader_tests(Tests::Context& tests)
 	TEST_EXPECT(tests, capture.diagnostics.size() == 2);
 	capture.diagnostics.clear();
 
-	// 欄位診斷以完整路徑定位，跳脫字串的解碼長度不影響診斷內容。
+	// 核對不同無效值的完整欄位路徑診斷
 	const char* invalid_field_sources[] = { "{\"values\": [\"\\u0031\"]}",
 		                                    "{\"values\": [\"line\\nnext\"]}",
 		                                    "{\"values\": [\"\\uD83D\\uDE00\"]}",
@@ -202,7 +220,7 @@ void run_configuration_loader_tests(Tests::Context& tests)
 		}
 	}
 
-	// 多餘欄位立即中止載入；即使同時缺少必填欄位，也只回報第一個錯誤。
+	// 驗證多餘欄位優先回報且只有一則診斷
 	const char* extra_field_sources[] = { "{\"extra\": 1.0000, \"values\": [0]}", "{\"extra\": 1}" };
 	for (const auto* source : extra_field_sources)
 	{
@@ -220,7 +238,7 @@ void run_configuration_loader_tests(Tests::Context& tests)
 		}
 	}
 
-	// 語法錯誤保留解析器的行列訊息，不另填結構化行列。
+	// 核對解析器原始的語法錯誤行列資訊
 	capture.diagnostics.clear();
 	TestFiles::write_text(file, "{\"values\": [0,\n]}");
 	const auto syntax = Configuration::load<SampleConfiguration>("LoaderTests.jsonc");
@@ -238,7 +256,7 @@ void run_configuration_loader_tests(Tests::Context& tests)
 		TEST_EXPECT(tests, capture.diagnostics[0].message() == syntax.error().message());
 	}
 
-	// 原始 NUL 不能截斷有效 JSON 後的內容，載入結果與日誌均回報解析錯誤。
+	// 驗證原始 NUL 會回報解析錯誤
 	capture.diagnostics.clear();
 	const auto nul_source = std::string("{\"values\": [0]}") + '\0' + "{\"values\": [1]}";
 	{
@@ -255,11 +273,11 @@ void run_configuration_loader_tests(Tests::Context& tests)
 	}
 	TEST_EXPECT(tests, capture.diagnostics.size() == 1);
 
-	// JSON 的 Unicode 跳脫序列可產生 NUL 字元，原文仍是可完整解析的文字。
+	// 驗證 Unicode 跳脫序列可解碼為 NUL
 	auto escaped_nul_document = Configuration::Tools::parse_jsonc("\"\\u0000\"");
 	TEST_EXPECT(tests, escaped_nul_document.root().string() == std::string(1, '\0'));
 
-	// 解析與欄位工具只提供階段、欄位及原因，不填寫來源或直接送出錯誤。
+	// 核對解析工具直接拋出的錯誤內容
 	capture.diagnostics.clear();
 	bool parse_failure = false;
 	try
@@ -272,6 +290,8 @@ void run_configuration_loader_tests(Tests::Context& tests)
 		    error.diagnostic().file.empty() && error.diagnostic().stage == "解析" && !error.diagnostic().reason.empty();
 	}
 	TEST_EXPECT(tests, parse_failure);
+
+	// 核對欄位型別錯誤與完整欄位路徑
 	bool field_failure = false;
 	try
 	{
@@ -285,6 +305,8 @@ void run_configuration_loader_tests(Tests::Context& tests)
 		                std::string(error.what()) == error.diagnostic().reason;
 	}
 	TEST_EXPECT(tests, field_failure);
+
+	// 核對含斜線及波浪號的欄位路徑編碼
 	bool extra_field_failure = false;
 	try
 	{
@@ -299,7 +321,7 @@ void run_configuration_loader_tests(Tests::Context& tests)
 	TEST_EXPECT(tests, extra_field_failure);
 	TEST_EXPECT(tests, capture.diagnostics.empty());
 
-	// 原文數值溢位保留解析器原因與來源文件，不提供欄位路徑。
+	// 核對數值溢位的解析原因與來源檔案
 	capture.diagnostics.clear();
 	TestFiles::write_text(file, "{\"values\": [0, 1e400]}");
 	const auto overflow = Configuration::load<SampleConfiguration>("LoaderTests.jsonc");
@@ -313,7 +335,7 @@ void run_configuration_loader_tests(Tests::Context& tests)
 	}
 	TEST_EXPECT(tests, capture.diagnostics.size() == 1);
 
-	// 重複名稱交由 nlohmann 解析，載入器不額外檢查。
+	// 驗證有重複欄位名稱的設定仍可載入
 	capture.diagnostics.clear();
 	TestFiles::write_text(file, "{\"values\": [0], \"values\": [1]}");
 	const auto duplicate = Configuration::load<SampleConfiguration>("LoaderTests.jsonc");
@@ -322,6 +344,7 @@ void run_configuration_loader_tests(Tests::Context& tests)
 		TEST_EXPECT(tests, duplicate.value().values.size() == 1);
 	TEST_EXPECT(tests, capture.diagnostics.empty());
 
+	// 核對必填欄位缺失的診斷
 	capture.diagnostics.clear();
 	TestFiles::write_text(file, "{}");
 	const auto missing = Configuration::load<SampleConfiguration>("LoaderTests.jsonc");
@@ -335,7 +358,7 @@ void run_configuration_loader_tests(Tests::Context& tests)
 		TEST_EXPECT(tests, capture.diagnostics[0].message() == missing.error().message());
 	}
 
-	// 註解不另做編碼驗證，資料字串與欄位名稱中的無效 UTF-8 由解析器拒絕。
+	// 驗證註解中的無效 UTF-8 不阻止載入
 	const char* invalid_sequences[] = { "\xc0\xaf", "\xe0\x80\x80", "\xed\xa0\x80", "\xf4\x90\x80\x80", "\xe2\x82" };
 	for (const auto* sequence : invalid_sequences)
 	{
@@ -348,6 +371,7 @@ void run_configuration_loader_tests(Tests::Context& tests)
 			TEST_EXPECT(tests, result.value().values == std::vector<double>({ 0.0 }));
 		TEST_EXPECT(tests, capture.diagnostics.empty());
 
+		// 驗證資料字串及欄位名稱中的無效編碼會被拒絕
 		const std::string invalid_data_sources[] = { std::string("{\"values\": [\"") + sequence + "\"]}",
 			                                         std::string("{\"values\": [0], \"") + sequence + "\": 1}" };
 		for (const auto& invalid_source : invalid_data_sources)
@@ -367,6 +391,7 @@ void run_configuration_loader_tests(Tests::Context& tests)
 		}
 	}
 
+	// 驗證轉換邏輯錯誤直接向外傳遞
 	capture.diagnostics.clear();
 	TestFiles::write_text(file, "{\"values\": [0]}");
 	bool program_failure = false;
@@ -383,6 +408,7 @@ void run_configuration_loader_tests(Tests::Context& tests)
 	}
 	TEST_EXPECT(tests, program_failure);
 
+	// 驗證資源例外向外傳遞且不記錄載入診斷
 	bool resource_failure = false;
 	try
 	{

@@ -17,11 +17,13 @@ constexpr std::size_t kRepairSubscriberCount = 2;
 constexpr int kNoHandlerCalls = 0;
 constexpr int kOneHandlerCall = 1;
 
+/// @brief 依系統識別與初始化動作建立只用於註冊處理器的測試系統。
 SystemDefinition handler_system(const std::string& id, const SetupAction& setup)
 {
 	return { id, setup, no_step() };
 }
 
+/// @brief 建立具備全部必要回呼的燃油管理處理器。
 FuelManagementHandlers complete_fuel_management()
 {
 	return { []()
@@ -43,6 +45,7 @@ FuelManagementHandlers complete_fuel_management()
 		     } };
 }
 
+/// @brief 驗證缺少燃油管理回呼時建立 Pipeline 失敗。
 void test_incomplete_fuel_management_fails(Tests::Context& context)
 {
 	const SystemDefinition system = { "fuel",
@@ -55,6 +58,7 @@ void test_incomplete_fuel_management_fails(Tests::Context& context)
 	TEST_EXPECT(context, construction_throws({ entry(system) }));
 }
 
+/// @brief 驗證燃油管理處理器必須由燃油資料的發布者註冊。
 void test_fuel_management_requires_fuel_data_owner(Tests::Context& context)
 {
 	const SystemDefinition manager = handler_system("manager",
@@ -62,6 +66,8 @@ void test_fuel_management_requires_fuel_data_owner(Tests::Context& context)
 	                                                {
 		                                                setup.register_fuel_management(complete_fuel_management());
 	                                                });
+
+	// 由另一個系統發布燃油資料
 	const SystemDefinition publisher = { "publisher",
 		                                 [](SystemSetup& setup)
 		                                 {
@@ -71,6 +77,7 @@ void test_fuel_management_requires_fuel_data_owner(Tests::Context& context)
 	TEST_EXPECT(context, construction_throws({ entry(manager), entry(publisher) }));
 }
 
+/// @brief 驗證重複註冊燃油管理處理器時建立 Pipeline 失敗。
 void test_duplicate_fuel_management_registration_fails(Tests::Context& context)
 {
 	const SystemDefinition system = { "fuel",
@@ -84,6 +91,7 @@ void test_duplicate_fuel_management_registration_fails(Tests::Context& context)
 	TEST_EXPECT(context, construction_throws({ entry(system) }));
 }
 
+/// @brief 驗證兩個系統無法註冊相同的指令。
 void test_duplicate_command_handler_fails(Tests::Context& context)
 {
 	const SetupAction register_pitch = [](SystemSetup& setup)
@@ -98,6 +106,7 @@ void test_duplicate_command_handler_fails(Tests::Context& context)
 	                                  entry(handler_system("second", register_pitch)) }));
 }
 
+/// @brief 驗證未註冊的指令會回傳未處理狀態。
 void test_unregistered_command_is_explicitly_ignored(Tests::Context& context)
 {
 	SystemPipeline pipeline(flight_setup(), {});
@@ -105,6 +114,7 @@ void test_unregistered_command_is_explicitly_ignored(Tests::Context& context)
 	TEST_EXPECT(context, result == DispatchResult::Unhandled);
 }
 
+/// @brief 驗證指令先更新請求值，致動器指令於系統更新時才發布。
 void test_command_only_changes_next_step_request(Tests::Context& context)
 {
 	auto requested = std::make_shared<double>(kNeutralValue);
@@ -125,6 +135,8 @@ void test_command_only_changes_next_step_request(Tests::Context& context)
 		}
 	};
 	SystemPipeline pipeline(flight_setup(), { entry(system) });
+
+	// 確認接收指令後保留已發布的值
 	TEST_EXPECT(context, pipeline.send({ CommandId::SetPitchAxis, kCommandValue }) == DispatchResult::Handled);
 	TEST_EXPECT_NEAR(context,
 	                 pipeline.snapshot()
@@ -140,6 +152,7 @@ void test_command_only_changes_next_step_request(Tests::Context& context)
 	                 kTolerance);
 }
 
+/// @brief 驗證指令處理器取得 Pipeline 目前的模擬時間。
 void test_handler_receives_current_simulation_time(Tests::Context& context)
 {
 	auto captured = std::make_shared<SystemScheduledTime>();
@@ -159,6 +172,7 @@ void test_handler_receives_current_simulation_time(Tests::Context& context)
 	TEST_EXPECT(context, *captured == pipeline.advanced_through());
 }
 
+/// @brief 驗證相同損傷區域只能由一個系統註冊。
 void test_duplicate_damage_owner_fails(Tests::Context& context)
 {
 	const SetupAction register_left_wing = [](SystemSetup& setup)
@@ -173,6 +187,7 @@ void test_duplicate_damage_owner_fails(Tests::Context& context)
 	                                  entry(handler_system("second", register_left_wing)) }));
 }
 
+/// @brief 驗證損傷只送至對應區域的系統，無對應系統時回傳未處理狀態。
 void test_damage_routes_to_semantic_owner(Tests::Context& context)
 {
 	auto left_hits = std::make_shared<int>(kNoHandlerCalls);
@@ -197,6 +212,8 @@ void test_damage_routes_to_semantic_owner(Tests::Context& context)
 			                                                 ++*right_hits;
 		                                                 });
 	                   });
+
+	// 以相反的註冊順序驗證損傷路由
 	SystemPipeline pipeline(flight_setup(), { entry(right), entry(left) });
 	TEST_EXPECT(context,
 	            pipeline.apply({ DamageArea::LeftWing, kFirstDamageSegment, kDamagedIntegrity }) ==
@@ -208,6 +225,7 @@ void test_damage_routes_to_semantic_owner(Tests::Context& context)
 	                DispatchResult::Unhandled);
 }
 
+/// @brief 驗證修復事件會送至所有註冊的處理器並回傳數量。
 void test_repair_reaches_every_subscriber(Tests::Context& context)
 {
 	auto first_repairs = std::make_shared<int>(kNoHandlerCalls);
@@ -238,6 +256,7 @@ void test_repair_reaches_every_subscriber(Tests::Context& context)
 	TEST_EXPECT(context, *second_repairs == kOneHandlerCall);
 }
 
+/// @brief 驗證指令處理器失敗時保留原快照並帶出系統執行錯誤。
 void test_handler_error_does_not_publish_frame(Tests::Context& context)
 {
 	const SystemDefinition system = {

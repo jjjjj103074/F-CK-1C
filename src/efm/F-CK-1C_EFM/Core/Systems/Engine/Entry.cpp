@@ -20,6 +20,7 @@ namespace Catalog
 {
 namespace Engine
 {
+/// @brief 以本專案的預設引擎設定建立目錄項目。
 SystemEntry create_entry()
 {
 	return make_engine_system_entry(fck1c_engine_config());

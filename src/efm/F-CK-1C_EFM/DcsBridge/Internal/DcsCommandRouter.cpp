@@ -34,6 +34,7 @@ struct CommandBinding
 #define BIND_CONST(id, action, value) { DcsIds::Commands::id, Core::CommandId::action, ValueRule::Constant, value }
 #define BIND_PRESS(id, action) { DcsIds::Commands::id, Core::CommandId::action, ValueRule::PressOnly, 0.0 }
 
+// DCS 命令、核心操作及取值規則的對照表
 constexpr CommandBinding kBindings[] = { BIND_INPUT(JoystickPitch, SetPitchAxis),
 	                                     BIND_CONST(PitchUp, SetPitchDiscrete, 1.0),
 	                                     BIND_CONST(PitchUpStop, SetPitchDiscrete, 0.0),
@@ -150,6 +151,7 @@ constexpr CommandBinding kBindings[] = { BIND_INPUT(JoystickPitch, SetPitchAxis)
 #undef BIND_CONST
 #undef BIND_PRESS
 
+/// @brief 依繫結的取值規則轉換 DCS 輸入並回傳核心命令的值。
 double mapped_value(const CommandBinding& binding, float input)
 {
 	switch (binding.value_rule)
@@ -166,6 +168,7 @@ double mapped_value(const CommandBinding& binding, float input)
 	return 0.0;
 }
 
+/// @brief 判斷取值規則是否已知，使用常數時另外檢查有限性。
 bool has_valid_rule(const CommandBinding& binding)
 {
 	switch (binding.value_rule)
@@ -180,6 +183,7 @@ bool has_valid_rule(const CommandBinding& binding)
 	return false;
 }
 
+/// @brief 檢查是否有重複的 DCS 識別碼，並回傳第一個重複項目。
 DcsBridge::CommandTableValidation find_duplicate_binding()
 {
 	for (std::size_t index = 0; index < std::size(kBindings); ++index)
@@ -195,6 +199,7 @@ DcsBridge::CommandTableValidation find_duplicate_binding()
 	return {};
 }
 
+/// @brief 檢查取值規則及識別碼唯一性並回傳第一個錯誤。
 DcsBridge::CommandTableValidation inspect_command_bindings()
 {
 	for (const CommandBinding& binding : kBindings)
@@ -207,6 +212,7 @@ DcsBridge::CommandTableValidation inspect_command_bindings()
 	return find_duplicate_binding();
 }
 
+/// @brief 判斷命令是否由座艙處理或列為橋接層應忽略。
 bool is_ignored_command(int command)
 {
 	for (const DcsIds::CommandRouting::Entry& entry : DcsIds::CommandRouting::CustomCommands)
@@ -216,6 +222,8 @@ bool is_ignored_command(int command)
 			return entry.route == DcsIds::CommandRouting::Route::Cockpit;
 		}
 	}
+
+	// 檢查明列忽略的 DCS 命令
 	for (const int ignored : DcsIds::CommandRouting::IgnoredDcsCommands)
 	{
 		if (ignored == command)
@@ -242,10 +250,13 @@ CommandTableValidation validate_command_bindings()
 
 DcsCommandMapping inspect_command_binding(int command, float value)
 {
+	// 拒絕非有限輸入
 	if (!std::isfinite(value))
 	{
 		return { DcsCommandMappingStatus::InvalidValue };
 	}
+
+	// 讀取繫結表驗證結果
 	const CommandTableValidation validation = validate_command_bindings();
 	if (validation.error != CommandBindingError::None)
 	{
@@ -262,6 +273,8 @@ DcsCommandMapping inspect_command_binding(int command, float value)
 			return { DcsCommandMappingStatus::Mapped, { binding.command_id, mapped_value(binding, value) } };
 		}
 	}
+
+	// 回報無對應繫結的命令
 	return { DcsCommandMappingStatus::UnknownCommand };
 }
 

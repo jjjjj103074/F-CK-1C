@@ -7,6 +7,7 @@
 
 namespace
 {
+/// @brief 解析來源提供的設定路徑或模組位址，回傳環境使用的路徑。
 DcsBridge::ModulePaths make_module_paths(const DcsBridge::ModulePathSource& source)
 {
 	DcsBridge::ModulePaths paths = { "", "", false };
@@ -14,11 +15,13 @@ DcsBridge::ModulePaths make_module_paths(const DcsBridge::ModulePathSource& sour
 	return paths;
 }
 
+/// @brief 以核心提供的參考推力建立模擬彈射設定。
 DcsBridge::Internal::CarrierBridgeConfig make_carrier_config()
 {
 	return { Core::carrier_launch_reference_thrust_n() };
 }
 
+/// @brief 呼叫座艙接口供應器並回傳接口表；未提供時拋出例外。
 cockpit_param_api make_cockpit_api(DcsBridge::Internal::CockpitApiProvider provider)
 {
 	if (provider == nullptr)
@@ -28,6 +31,7 @@ cockpit_param_api make_cockpit_api(DcsBridge::Internal::CockpitApiProvider provi
 	return provider();
 }
 
+/// @brief 以除錯遙測接收器建立核心；工廠或結果無效時拋出例外。
 std::unique_ptr<Core::Fck1cEfm> make_core(const DcsBridge::Internal::CoreFactory& factory,
                                           Core::DebugTelemetrySink& debug_telemetry)
 {
@@ -35,6 +39,8 @@ std::unique_ptr<Core::Fck1cEfm> make_core(const DcsBridge::Internal::CoreFactory
 	{
 		throw std::invalid_argument("BridgeContext requires a Core factory.");
 	}
+
+	// 建立並驗證核心實例
 	std::unique_ptr<Core::Fck1cEfm> core = factory(debug_telemetry);
 	if (!core)
 	{
@@ -63,6 +69,7 @@ BridgeContext::BridgeContext(const BridgeContextConfig& config)
       carrier_bridge_(make_carrier_config()),
       core_(make_core(config.core_factory, debug_telemetry_hub_))
 {
+	// 設定 FM 資料目錄與錯誤診斷接收器
 	Configuration::initialize(module_paths_.mod_root_path.empty()
 	                              ? std::filesystem::path{}
 	                              : std::filesystem::path(module_paths_.mod_root_path) / "FM",
@@ -75,7 +82,6 @@ BridgeContext::BridgeContext(const BridgeContextConfig& config)
 
 BridgeContext::~BridgeContext()
 {
-	// 清除參照 EventLog 的共用回呼，接著銷毀環境成員。
 	Configuration::shutdown();
 }
 
@@ -157,22 +163,32 @@ Core::Fck1cEfm& BridgeContext::core()
 Core::FrameOutput BridgeContext::start_flight(Core::StartMode mode)
 {
 	const std::lock_guard<std::mutex> lock(execution_mutex_);
+	// 記錄已有輸出的重複啟動
 	if (output_store_.read())
 	{
 		event_reporter_.log_repeated_start(mode);
 	}
-	// 初始化前釋放目前飛行狀態，將輸出儲存區設為 released。
+
+	// 重設目前的飛行狀態與橋接資源
 	core_->release();
 	output_store_.mark_released();
 	param_exporter_.reset();
 	cockpit_snapshot_exporter_.reset();
+
+	// 清除彈射階段
 	carrier_bridge_.reset();
 	event_reporter_.log_cockpit_parameter_events(debug_indicator_exporter_.begin_flight());
+
+	// 開啟新航次的遙測並啟動核心
 	debug_telemetry_hub_.begin_flight();
 	const Core::FrameOutput output = core_->start(mode);
 	debug_telemetry_hub_.seal_schema();
+
+	// 發布啟動輸出與參數可用狀態
 	output_store_.publish_start(output);
 	param_exporter_.observe(output);
+
+	// 輸出座艙與日誌的啟動快照
 	event_reporter_.log_cockpit_parameter_events(cockpit_snapshot_exporter_.export_snapshot(output.cockpit));
 	state_csv_writer_.publish_start(output);
 	debug_csv_writer_.publish_start(output.simulation_time_s);

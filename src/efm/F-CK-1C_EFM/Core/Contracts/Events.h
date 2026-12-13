@@ -16,6 +16,7 @@ enum class LandingGearDamageSegment : std::size_t
 	Count
 };
 
+/// @brief 將起落架損傷區段轉為分段陣列索引。
 constexpr std::size_t landing_gear_segment_index(LandingGearDamageSegment segment)
 {
 	return static_cast<std::size_t>(segment);

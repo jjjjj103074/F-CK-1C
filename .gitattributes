@@ -1,19 +1,16 @@
-# F-CK-1C .gitattributes
-# Ensures consistent line endings across platforms.
-# This project is Windows-primary (CRLF), with exceptions for shell scripts.
+# 在 Windows 工作區使用 CRLF 換行
 
-# ── Default ──────────────────────────────────────────────────────────────────
-# Auto-detect text files and normalize to CRLF on checkout (Windows default).
+# Git 自動判別文字與二進位檔
 * text=auto eol=crlf
 
-# ── Lua scripts ──────────────────────────────────────────────────────────────
+# 執行期 Lua 與 Windows 指令檔
 *.lua text eol=crlf
 *.bat text eol=crlf
 
-# ── Shell scripts (Git hooks must use LF to run under Git Bash on Windows) ───
+# Git hooks 使用 LF 以支援 Windows 上的 Git Bash
 .husky/* text eol=lf
 
-# ── Web / Config (Node.js tooling) ───────────────────────────────────────────
+# 編輯器與專案工具的文字檔
 *.json text eol=crlf
 *.js   text eol=crlf
 *.toml text eol=crlf
@@ -21,7 +18,7 @@
 *.yaml text eol=crlf
 *.md   text eol=crlf
 
-# ── Binary assets (no line-ending conversion) ─────────────────────────────────
+# 保留二進位資源的原始位元組
 *.dll    binary
 *.edm    binary
 *.dds    binary

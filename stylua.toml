@@ -1,3 +1,4 @@
+# Lua 欄寬容許較長的 DCS 設定表列
 column_width = 999
 indent_type = "Spaces"
 indent_width = 4

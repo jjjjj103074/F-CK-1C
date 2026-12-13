@@ -10,23 +10,27 @@ import vm from 'node:vm';
 
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+/** 讀取指定工作流程檔，工作區缺檔時從目前提交取出 */
 function readWorkflow(filename) {
     return fs.existsSync(path.join(repository, filename))
         ? fs.readFileSync(path.join(repository, filename), 'utf8')
         : git(repository, ['show', `HEAD:${filename}`]);
 }
 
+/** 執行指定目錄的 Git 命令並回傳標準輸出 */
 function git(root, args, input) {
     const result = spawnSync('git', args, { cwd: root, input, encoding: 'utf8', windowsHide: true, timeout: 30000 });
     assert.equal(result.status, 0, result.stderr || result.error?.message);
     return result.stdout;
 }
 
+/** 回傳目前平台用於測試 Git hooks 的 Bash 路徑 */
 function gitShell() {
     return process.platform === 'win32'
         ? path.resolve(git(repository, ['--exec-path']).trim(), '../../../bin/bash.exe') : 'bash';
 }
 
+/** 擷取指定工作流程中的工作名稱、條件與依賴 */
 function workflowJob(workflow, id) {
     const marker = `\n  ${id}:\n`;
     const text = workflow.replaceAll('\r\n', '\n');
@@ -40,15 +44,16 @@ function workflowJob(workflow, id) {
     };
 }
 
+/** 以指定 PR 事件求得測試涵蓋的 Actions 布林運算式結果 */
 function evaluateEvent(expression, event) {
-    // The tested expressions use only the shared JS/Actions boolean operators.
-    // Actions resolves a missing changes object as null rather than throwing.
+    // 補齊 Actions 可讀取的事件欄位供 JavaScript 求值
     return vm.runInNewContext(expression, {
         github: {run_id: 1234, event: {changes: {}, pull_request: {number: 29}, ...event}},
         format: (template, value) => template.replace('{0}', value),
     });
 }
 
+/** 將樣板中的 Actions 運算式展開為文字 */
 function eventText(template, event) {
     return template.replace(/\$\{\{(.*?)\}\}/g, (_, expression) => evaluateEvent(expression, event));
 }
@@ -82,6 +87,8 @@ test('metadata edits preserve native check results and do not cancel validation 
             assert.notEqual(entry.name, name, 'A skipped caller must not replace required results.');
         }
     }
+
+    // 確認必跑工作依計畫、提交、合併到摘要的順序相依
     assert.equal(workflowJob(native, 'pr-submission').needs, 'validation-plan');
     assert.equal(workflowJob(native, 'merge-compatibility').needs, '[validation-plan, pr-submission]');
     assert.equal(workflowJob(native, 'validation-summary').needs, '[validation-plan, pr-submission, merge-compatibility]');
@@ -152,6 +159,8 @@ test('the real sparse checkouts retain build, native-test and cockpit validation
     const workflowPath = '.github/workflows/pr-native-checks.yml';
     const workflow = readWorkflow(workflowPath);
     const sections = workflow.split('\n  merge-compatibility:');
+
+    /** 擷取指定工作區塊的 sparse-checkout 路徑清單 */
     const checkoutPatterns = section => {
         const block = section.match(/sparse-checkout: \|\r?\n((?: {12}\/[^\r\n]+\r?\n)+)/);
         assert.ok(block, 'Sparse checkout patterns were not found.');
@@ -166,8 +175,8 @@ test('the real sparse checkouts retain build, native-test and cockpit validation
         assert.ok(path.resolve(root).startsWith(prefix));
         fs.rmSync(root, { recursive: true, force: true });
     });
-    // CI uses a shallow partial clone. Copy only materialized generator inputs
-    // into an independent fixture instead of cloning incomplete object storage.
+
+    // 複製已取出的檔案建立獨立測試儲存庫
     git(root, ['init', '--quiet']);
     git(root, ['config', 'core.hooksPath', '.no-hooks']);
     const inputs = git(repository, ['ls-files', '-z', '--', '.gitattributes', '.vsconfig', 'commitlint.config.js',
@@ -185,6 +194,8 @@ test('the real sparse checkouts retain build, native-test and cockpit validation
     git(root, ['add', '.']);
     git(root, ['-c', 'user.name=PRCheckoutTests', '-c', 'user.email=pr-checkout-tests@example.invalid',
         'commit', '--quiet', '-m', 'fixture generator inputs']);
+
+    // 驗證提交檢查會取出工具與原生測試輸入
     git(root, ['sparse-checkout', 'init', '--no-cone']);
     git(root, ['sparse-checkout', 'set', '--no-cone', '--stdin'], patterns.join('\n') + '\n');
     git(root, ['checkout', '--quiet', '--detach', git(root, ['rev-parse', 'HEAD']).trim()]);
@@ -195,6 +206,8 @@ test('the real sparse checkouts retain build, native-test and cockpit validation
     assert.ok(fs.existsSync(path.join(root, 'Input')), 'Input command-reference coverage must be present.');
     const configurationFiles = inputs.filter(file => file.startsWith('FM/') && file.endsWith('.jsonc'));
     assert.ok(configurationFiles.length, 'Native-test configuration inputs were not found.');
+
+    /** 確認工作區含工具鏈與原生測試設定檔 */
     const assertConfiguration = () => {
         assert.ok(fs.existsSync(path.join(root, '.vsconfig')), 'Build Tools components must be present.');
         for (const file of configurationFiles) {
@@ -213,6 +226,8 @@ test('the real sparse checkouts retain build, native-test and cockpit validation
             assert.match(result.stdout, message);
         }
     }
+
+    // 驗證合併檢查會取出工具鏈與原生測試設定
     git(root, ['sparse-checkout', 'set', '--no-cone', '--stdin'], mergePatterns.join('\n') + '\n');
     assertConfiguration();
 });
@@ -241,6 +256,8 @@ test('notice checks the actual target before checking out its renderer', async (
     const block = workflow.match(/ {10}script: \|\r?\n((?: {12}[^\r\n]*\r?\n)+)/);
     assert.ok(block, 'Target guard not found.');
     assert.ok(block.index < workflow.indexOf('uses: actions/checkout@'));
+
+    // 以目標分支版本相同與變更兩種情境驗證工作條件
     const script = block[1].split(/\r?\n/).map(line => line.replace(/^ {12}/, '')).join('\n');
     for (const current of ['a'.repeat(40), 'b'.repeat(40)]) {
         const failures = [];
@@ -278,6 +295,8 @@ test('PR title input preserves shell characters and commitlint still validates f
         assert.equal(result.status, 0, result.stderr || result.error?.message);
         assert.equal(result.stdout.replaceAll('\r\n', '\n'), title + '\n');
     }
+
+    // 驗證 commitlint 接受規定的提交標題格式
     const cli = path.join(repository, 'node_modules/@commitlint/cli/cli.js');
     for (const [title, valid] of [['chore(tooling): 檢查文案', true], ['chore: missing scope', false]]) {
         const result = spawnSync(process.execPath, [cli, '--no-color'],

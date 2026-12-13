@@ -11,5 +11,6 @@ permissions:
 jobs:
   title:
     name: PR
+    # 標題編輯及切換目標分支會重新驗證標題
     if: github.event.action != 'edited' || github.event.changes.title || github.event.changes.base
     uses: ./.github/workflows/pr-title-checks.yml

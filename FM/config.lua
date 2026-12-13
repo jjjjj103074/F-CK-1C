@@ -1,10 +1,8 @@
--- Native suspension and collision-shell tuning.
--- Keep these switches focused on DCS wheel mapping only; do not use them for
--- brake, steering, thrust, or aerodynamic tuning.
+-- DCS 原生懸吊與碰撞殼的輪位診斷設定
 local SUSP_TEST_MARK = "GEOM_TEST_100_050_ACTIVE"
 local SUSP_USE_MODELVIEWER_WHEEL_NODES = false
 local SUSP_GEOMETRY_TEST = false
--- Geometry probe amount. For aggressive tests, change this to 0.60 or 1.00.
+-- 診斷用輪胎半徑增量與輪位垂直偏移
 local SUSP_GEOMETRY_TEST_RADIUS_ADD = 0.00
 local SUSP_GEOMETRY_TEST_WHEEL_Y_OFFSET = 0.00
 local SUSP_GEOMETRY_RADIUS_ADD = SUSP_GEOMETRY_TEST and SUSP_GEOMETRY_TEST_RADIUS_ADD or 0.0
@@ -32,15 +30,18 @@ local SUSP_BASE_WHEEL_POS = {
     { -1.19, -1.605, 0.899 },
 }
 
+-- 套用垂直偏移後的診斷輪位
 local SUSP_FINAL_WHEEL_POS = {
     { SUSP_BASE_WHEEL_POS[1][1], SUSP_BASE_WHEEL_POS[1][2] + SUSP_GEOMETRY_WHEEL_Y_OFFSET, SUSP_BASE_WHEEL_POS[1][3] },
     { SUSP_BASE_WHEEL_POS[2][1], SUSP_BASE_WHEEL_POS[2][2] + SUSP_GEOMETRY_WHEEL_Y_OFFSET, SUSP_BASE_WHEEL_POS[2][3] },
     { SUSP_BASE_WHEEL_POS[3][1], SUSP_BASE_WHEEL_POS[3][2] + SUSP_GEOMETRY_WHEEL_Y_OFFSET, SUSP_BASE_WHEEL_POS[3][3] },
 }
 
+-- 將懸吊診斷訊息附加到可開啟的記錄檔
 local function fck_susp_log(message)
     if not io or not io.open then return end
 
+    -- 依 USERPROFILE 選擇記錄檔路徑
     local userprofile = os and os.getenv and os.getenv("USERPROFILE") or nil
     local path = "fck_susp_debug.log"
     if userprofile and userprofile ~= "" then path = userprofile .. "\\Saved Games\\DCS\\Logs\\fck_susp_debug.log" end
@@ -48,6 +49,7 @@ local function fck_susp_log(message)
     local f = io.open(path, "a")
     if not f then return end
 
+    -- 附加診斷訊息及可取得的 UTC 時戳
     local stamp = os and os.date and os.date("!%Y-%m-%dT%H:%M:%SZ ") or ""
     f:write(stamp, tostring(message), "\n")
     f:close()
@@ -55,7 +57,7 @@ end
 
 fck_susp_log(string.format("FM/config.lua session_id=%s SUSP_TEST_MARK=%s SUSP_USE_MODELVIEWER_WHEEL_NODES=%s SUSP_GEOMETRY_TEST=%s SUSP_GEOMETRY_TEST_RADIUS_ADD=%.2f active_radius_add=%.2f SUSP_GEOMETRY_TEST_WHEEL_Y_OFFSET=%.2f active_wheel_y_offset=%.2f nodes=%s/%s/%s final_pos=(%.3f,%.3f,%.3f)/(%.3f,%.3f,%.3f)/(%.3f,%.3f,%.3f)", SUSP_SESSION_ID, SUSP_TEST_MARK, tostring(SUSP_USE_MODELVIEWER_WHEEL_NODES), tostring(SUSP_GEOMETRY_TEST), SUSP_GEOMETRY_TEST_RADIUS_ADD, SUSP_GEOMETRY_RADIUS_ADD, SUSP_GEOMETRY_TEST_WHEEL_Y_OFFSET, SUSP_GEOMETRY_WHEEL_Y_OFFSET, SUSP_ACTIVE_WHEEL_NODES[1], SUSP_ACTIVE_WHEEL_NODES[2], SUSP_ACTIVE_WHEEL_NODES[3], SUSP_FINAL_WHEEL_POS[1][1], SUSP_FINAL_WHEEL_POS[1][2], SUSP_FINAL_WHEEL_POS[1][3], SUSP_FINAL_WHEEL_POS[2][1], SUSP_FINAL_WHEEL_POS[2][2], SUSP_FINAL_WHEEL_POS[2][3], SUSP_FINAL_WHEEL_POS[3][1], SUSP_FINAL_WHEEL_POS[3][2], SUSP_FINAL_WHEEL_POS[3][3]))
 
--- Main gear suspension parameters (shared between left and right main wheels)
+-- 左右主輪共用的懸吊及輪胎參數
 local mainGear = {
     mass = 200,
     wheel_axle_offset = 0.0,
@@ -91,12 +93,11 @@ FM = {
     center_of_mass = { -0.7, 0, 0 },
     moment_of_inertia = { 11000.0, 66000.0, 62000.0, -1000.0 },
 
-    -- Keep the fallback path disabled while validating the active collision
-    -- shell contract and DCS-provided suspension feedback.
+    -- 保留 DCS 碰撞檢測前的減震支柱狀態
     zeroize_amortizers_before_collision_check = false,
 
     suspension = {
-        { -- Nose
+        { -- 鼻輪
             -- pos = SUSP_FINAL_WHEEL_POS[1],
             mass = 100,
             damage_element = 83,
@@ -134,7 +135,7 @@ FM = {
             arg_wheel_damage = 134,
         },
 
-        { -- Left main
+        { -- 左主輪
             -- pos                                  = SUSP_FINAL_WHEEL_POS[2],
             damage_element = 84,
 
@@ -174,7 +175,7 @@ FM = {
             arg_wheel_damage = 136,
         },
 
-        { -- Right main
+        { -- 右主輪
             -- pos                                  = SUSP_FINAL_WHEEL_POS[3],
             damage_element = 85,
 

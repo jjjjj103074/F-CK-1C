@@ -4,12 +4,16 @@
     <SystemCatalogGenerator>$(MSBuildThisFileDirectory)..\..\tools\generate_system_catalog.ps1</SystemCatalogGenerator>
     <EfmArchitectureChecker>$(MSBuildThisFileDirectory)..\..\tools\check_efm_architecture.ps1</EfmArchitectureChecker>
   </PropertyGroup>
+
+  <!-- 驗證核心架構邊界後才產生系統目錄 -->
   <Target Name="CheckEfmArchitecture" BeforeTargets="GenerateEfmSystemCatalog">
     <Message
       Importance="Low"
       Text="Checking EFM architecture boundaries under $(EfmModuleRoot)" />
     <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(EfmArchitectureChecker)&quot; -ModuleRoot &quot;$(EfmModuleRoot).&quot;" />
   </Target>
+
+  <!-- 編譯前依現有系統入口產生註冊表 -->
   <Target Name="GenerateEfmSystemCatalog" BeforeTargets="ClCompile">
     <Message
       Importance="Low"

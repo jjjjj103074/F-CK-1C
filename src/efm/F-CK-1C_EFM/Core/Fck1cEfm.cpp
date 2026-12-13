@@ -33,13 +33,18 @@ Fck1cEfm::~Fck1cEfm() = default;
 
 FrameOutput Fck1cEfm::start(StartMode mode)
 {
+	// 同步燃油並組合初始配置
 	synchronize_preparation();
 	const Simulation::FlightSetupContext setup = { mode, preparation_->fuel, preparation_->options, debug_telemetry_ };
+
+	// 建立並驗證飛行模擬
 	auto simulation = simulation_factory_(setup);
 	if (!simulation)
 	{
 		throw std::logic_error("AircraftSimulation factory returned no simulation.");
 	}
+
+	// 取得初始快照並接管飛行模擬
 	const FrameOutput output = simulation->initial_output();
 	simulation_ = std::move(simulation);
 	return output;
@@ -65,6 +70,8 @@ double Fck1cEfm::external_fuel_kg() const
 	{
 		return simulation_->external_fuel_kg();
 	}
+
+	// 加總準備資料中的掛點燃油
 	double total = 0.0;
 	for (const auto& station : preparation_->fuel.external_fuel_by_station)
 	{
@@ -92,6 +99,7 @@ void Fck1cEfm::set_internal_fuel(double fuel_kg)
 
 void Fck1cEfm::set_external_fuel(const ExternalFuelInput& input)
 {
+	// 更新待用的掛點燃油
 	const Simulation::ExternalFuelLoad load = { input.fuel_kg, input.position_body_m };
 	if (input.fuel_kg > 0.0)
 	{
@@ -101,6 +109,8 @@ void Fck1cEfm::set_external_fuel(const ExternalFuelInput& input)
 	{
 		preparation_->fuel.external_fuel_by_station.erase(input.station);
 	}
+
+	// 同步掛點變更至飛行模擬
 	if (simulation_)
 	{
 		simulation_->set_external_fuel(input.station, load);

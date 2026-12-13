@@ -4,6 +4,7 @@
 
 namespace Systems
 {
+/// @brief 後燃需求、點燃條件、燃油倍率與響應參數。
 struct AfterburnerConfig
 {
 	double detent_normalized = 0.70;
@@ -20,6 +21,7 @@ namespace Core
 {
 namespace Systems
 {
+/// @brief 引擎模型的啟動時間、油門響應、動力對照表與耗油參數。
 struct EngineConfig
 {
 	double start_time_s = 0.0;
@@ -31,7 +33,9 @@ struct EngineConfig
 	double fuel_consumption_rate_kg_s = 0.0;
 };
 
+/// @brief 檢查引擎時間、動力表、後燃與燃油參數，無效時擲出例外。
 void validate_engine_config(const EngineConfig& config);
+/// @brief 取得 F-CK-1C 引擎模型的專案預設設定。
 const EngineConfig& fck1c_engine_config();
 }
 }

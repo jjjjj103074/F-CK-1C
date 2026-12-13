@@ -1,19 +1,23 @@
-﻿Set-StrictMode -Version Latest
+﻿# 提供 EFM 建置配方、工具鏈選擇及原生建置的共用函式
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# Git hooks can pass PowerShell 7's module path to Windows PowerShell.
+# 從執行此腳本的 PowerShell 安裝目錄載入公用模組
 Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Utility')
 
+# 回傳指定檔案的 SHA256 雜湊
 function Get-EfmSha256 {
     param([string]$Path)
 
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
 }
 
-# 讀取指定儲存庫的工具版本與路徑，依需求讀取安裝來源
+# 驗證指定儲存庫的建置配方後回傳設定表
+# IncludeInstaller 控制是否讀取安裝來源與雜湊
 function Get-EfmBuildProfile {
     param([string]$RepoRoot, [switch]$IncludeInstaller)
 
+    # 載入建置配方 XML
     $profilePath = Join-Path $RepoRoot 'src\efm\EfmBuild.props'
     $settings = [Xml.XmlReaderSettings]::new()
     $settings.DtdProcessing = [Xml.DtdProcessing]::Prohibit
@@ -23,6 +27,8 @@ function Get-EfmBuildProfile {
         $document.Load($reader)
     }
     finally { $reader.Dispose() }
+
+    # 核對配方欄位與版本格式
     $values = @{}
     $names = @('EfmPlatformToolset', 'EfmHostArchitecture', 'EfmVCToolsVersion', 'EfmWindowsSdkVersion',
         'EfmCompilerVersion', 'EfmLinkerVersion', 'EfmCanonicalSourceRoot', 'EfmMsBuildVersion')
@@ -44,9 +50,11 @@ function Get-EfmBuildProfile {
     return $values
 }
 
+# 依相對路徑列出原始碼與設定的 SHA256，供比對檢查前後的檔案內容
 function Get-EfmSourceFingerprint {
     param([string]$RepoRoot)
 
+    # 收集納入完整性比對的來源檔案
     $files = @(
         foreach ($directory in @('src\efm\F-CK-1C_EFM', 'src\efm\F-CK-1C_EFM_Tests', 'tools')) {
             Get-ChildItem -LiteralPath (Join-Path $RepoRoot $directory) -File -Recurse
@@ -57,6 +65,8 @@ function Get-EfmSourceFingerprint {
             if (Test-Path -LiteralPath $path) { Get-ChildItem -LiteralPath $path -File -Recurse | Where-Object { $_.Extension -in @('.lua', '.jsonc') } }
         }
     ) | Where-Object { $_.Extension -in @('.cpp', '.c', '.cc', '.cxx', '.h', '.hh', '.hpp', '.hxx', '.inc', '.inl', '.ipp', '.tpp', '.ps1', '.mjs', '.props', '.targets', '.vcxproj', '.json', '.jsonc', '.txt', '.lua') } | Sort-Object FullName
+
+    # 配對相對路徑與檔案雜湊
     $lines = foreach ($file in $files) {
         $relative = $file.FullName.Substring($RepoRoot.TrimEnd('\').Length + 1).Replace('\', '/')
         $relative + '=' + (Get-EfmSha256 $file.FullName)
@@ -64,6 +74,7 @@ function Get-EfmSourceFingerprint {
     return $lines -join "`n"
 }
 
+# 驗證 Visual Studio 工具版本及建置配方指定的 SDK 目錄
 function Assert-EfmToolchain {
     param([hashtable]$Profile, [string]$ToolchainRoot, [string]$SdkRoot = '', [string]$MsBuildPath = '')
 
@@ -73,8 +84,12 @@ function Assert-EfmToolchain {
     if (-not $SdkRoot) {
         $SdkRoot = if ($env:EFM_CI_SDK_ROOT) { $env:EFM_CI_SDK_ROOT } else { Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10' }
     }
+
+    # 確認 MSBuild 與編譯工具屬於同一套 Visual Studio
     $allowedBuilds = @((Join-Path $instance 'MSBuild\Current\Bin\MSBuild.exe'), (Join-Path $instance 'MSBuild\Current\Bin\amd64\MSBuild.exe'))
     if ([IO.Path]::GetFullPath($MsBuildPath) -notin $allowedBuilds) { throw '請使用同一套 Visual Studio 的 MSBuild。' }
+
+    # 核對編譯工具的版本
     foreach ($tool in @(
         @{ Path = $MsBuildPath; Version = $Profile.EfmMsBuildVersion },
         @{ Path = (Join-Path $toolchain 'bin\Hostx64\x64\cl.exe'); Version = $Profile.EfmCompilerVersion },
@@ -86,12 +101,15 @@ function Assert-EfmToolchain {
             throw "工具版本不符：$([IO.Path]::GetFileName($tool.Path))。預期：$($tool.Version)；目前：$actual。請依 docs/BUILD_DLL.md 安裝。"
         }
     }
+
+    # 確認指定版本的 SDK 標頭與函式庫目錄存在
     foreach ($directory in @('Include', 'Lib')) {
         $path = Join-Path $SdkRoot "$directory\$($Profile.EfmWindowsSdkVersion)"
         if (-not (Test-Path -LiteralPath $path -PathType Container)) { throw "缺少 Windows SDK $($Profile.EfmWindowsSdkVersion)：$path" }
     }
 }
 
+# 從候選 Visual Studio 安裝項目選出符合配方的工具路徑與配方
 function Select-EfmBuildTools {
     param([string]$RepoRoot, [object[]]$Instances, [string]$MsBuildPath = '', [string]$SdkRoot = '')
 
@@ -100,6 +118,8 @@ function Select-EfmBuildTools {
     if ($MsBuildPath -and $MsBuildPath -ne 'MSBuild.exe') {
         $requested = (Get-Command $MsBuildPath -ErrorAction Stop).Source
     }
+
+    # 選擇符合配方的 Visual Studio 安裝項目
     $mismatches = @()
     foreach ($instance in $Instances) {
         $toolchain = Join-Path $instance.installationPath ('VC\Tools\MSVC\' + $profile.EfmVCToolsVersion)
@@ -123,7 +143,8 @@ function Select-EfmBuildTools {
     throw "找不到符合配方的 MSBuild，請依 docs/BUILD_DLL.md 安裝。`n$($mismatches -join "`n")"
 }
 
-# 探索 Visual Studio 安裝並回傳符合配方的工具鏈，可指定 MSBuild 與 SDK 路徑
+# 從已安裝的 Visual Studio 選出符合建置配方的工具鏈
+# 可指定 MSBuild 與 SDK 路徑，回傳工具路徑及配方
 function Find-EfmBuildTools {
     param([string]$RepoRoot, [string]$MsBuildPath = '', [string]$SdkRoot = '')
 
@@ -147,6 +168,7 @@ function Find-EfmBuildTools {
     return Select-EfmBuildTools -RepoRoot $RepoRoot -Instances $instances -MsBuildPath $MsBuildPath -SdkRoot $SdkRoot
 }
 
+# 驗證文字可寫入建置批次檔並回傳引用後的參數
 function ConvertTo-EfmBatchArgument {
     param([string]$Value)
 
@@ -154,6 +176,7 @@ function ConvertTo-EfmBatchArgument {
     return '"' + $Value.Replace('%', '%%') + '"'
 }
 
+# 使用指定配方與工具重建 DLL 或測試執行檔，回傳產物、日誌、耗時及工具鏈
 function Invoke-EfmNativeBuild {
     param([string]$RepoRoot, [ValidateSet('Dll', 'Tests')][string]$Target = 'Dll',
         [string]$MsBuildPath = '', [string]$LogDirectory = '', [switch]$Analyze)
@@ -162,6 +185,8 @@ function Invoke-EfmNativeBuild {
     $root = (Resolve-Path -LiteralPath $RepoRoot).Path
     $tools = Find-EfmBuildTools -RepoRoot $root -MsBuildPath $MsBuildPath
     if (-not (Test-Path -LiteralPath $tools.DeveloperShell)) { throw "找不到 Visual Studio 初始化腳本：$($tools.DeveloperShell)" }
+
+    # 準備專案對應的建置批次檔及日誌路徑
     $projectName = if ($Target -eq 'Dll') { 'F-CK-1C_EFM' } else { 'F-CK-1C_EFM_Tests' }
     $project = Join-Path $root "src\efm\$projectName\$projectName.vcxproj"
     if (-not $LogDirectory) { $LogDirectory = Join-Path $root 'tmp\efm-build' }
@@ -183,6 +208,8 @@ function Invoke-EfmNativeBuild {
         'exit /b %errorlevel%'
     )
     [IO.File]::WriteAllText($helper, ($command -join "`r`n") + "`r`n", [Text.UTF8Encoding]::new($false))
+
+    # 執行建置並計時
     $watch = [Diagnostics.Stopwatch]::StartNew()
     try {
         Push-Location -LiteralPath $root
@@ -197,6 +224,8 @@ function Invoke-EfmNativeBuild {
         $watch.Stop()
         Remove-Item -LiteralPath $helper -ErrorAction SilentlyContinue
     }
+
+    # 核對建置產物
     $extension = if ($Target -eq 'Dll') { 'dll' } else { 'exe' }
     $output = Join-Path $root "src\efm\x64\Release\$projectName.$extension"
     if (-not (Test-Path -LiteralPath $output)) { throw "找不到建置產物：$output" }

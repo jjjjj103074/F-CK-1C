@@ -17,6 +17,7 @@ struct EasyFlightEffect
 	Common::Vec3 side_force_n;
 };
 
+/// @brief 回傳依指定行程比例取得的簡易飛行輔助力矩與側力。
 EasyFlightEffect easy_flight_effect(const Core::Simulation::AerodynamicsConfig& config, double surface_ratio)
 {
 	AerodynamicsPhysics::AerodynamicsState state;
@@ -40,6 +41,7 @@ EasyFlightEffect easy_flight_effect(const Core::Simulation::AerodynamicsConfig& 
 	return result;
 }
 
+/// @brief 驗證氣動條件更新後的動壓、升力係數與主要力項數量。
 void test_conditions_and_primary_forces(Tests::Context& context)
 {
 	const Core::Simulation::AerodynamicsConfig& config = Core::Simulation::fck1c_aerodynamics_config();
@@ -47,6 +49,7 @@ void test_conditions_and_primary_forces(Tests::Context& context)
 	AerodynamicsPhysics::update_aerodynamic_conditions(state,
 	                                                   config,
 	                                                   { Common::Vec3(), 1.225, 100.0, 0.0, 5.0, 0.0, 0.0 });
+	// 核對更新後的飛行條件
 	TEST_EXPECT_NEAR(context, state.dynamic_pressure_pa, 6125.0, kTolerance);
 	TEST_EXPECT_NEAR(context, state.wing_lift_coefficient, 0.4085, kTolerance);
 	AerodynamicsPhysics::AerodynamicsFrameInput input;
@@ -60,6 +63,7 @@ void test_conditions_and_primary_forces(Tests::Context& context)
 	TEST_EXPECT(context, force_count == 7);
 }
 
+/// @brief 比較啟閉簡易飛行輔助時輸出的額外力與力矩項數。
 void test_supplemental_aerodynamics_are_explicit(Tests::Context& context)
 {
 	const Core::Simulation::AerodynamicsConfig& config = Core::Simulation::fck1c_aerodynamics_config();
@@ -91,6 +95,7 @@ void test_supplemental_aerodynamics_are_explicit(Tests::Context& context)
 	TEST_EXPECT(context, moment_count == 3);
 }
 
+/// @brief 驗證偏航阻尼與右舵在指定條件下的側力方向。
 void test_directional_aerodynamics_oppose_positive_yaw(Tests::Context& context)
 {
 	const auto& config = Core::Simulation::fck1c_aerodynamics_config();
@@ -106,6 +111,8 @@ void test_directional_aerodynamics_oppose_positive_yaw(Tests::Context& context)
 	};
 	AerodynamicsPhysics::apply_rudder_aerodynamics(state, { config, yaw_input }, capture_yaw_damping_force);
 	TEST_EXPECT(context, yaw_damping_force.z < 0.0);
+
+	// 改用右舵輸入核對側力方向
 	Common::Vec3 right_rudder_force;
 	AerodynamicsPhysics::AerodynamicsFrameInput rudder_input;
 	rudder_input.rudder_position_rad = -0.2;
@@ -117,15 +124,20 @@ void test_directional_aerodynamics_oppose_positive_yaw(Tests::Context& context)
 	TEST_EXPECT(context, right_rudder_force.z < 0.0);
 }
 
+/// @brief 驗證三種舵面行程比例對應的輔助力矩與側力。
 void test_easy_flight_surface_calibration_uses_dimensionless_ratios(Tests::Context& context)
 {
 	const auto& config = Core::Simulation::fck1c_aerodynamics_config();
 	const EasyFlightEffect zero = easy_flight_effect(config, 0.0);
 	const EasyFlightEffect half = easy_flight_effect(config, 0.5);
 	const EasyFlightEffect full = easy_flight_effect(config, 1.0);
+
+	// 核對三種行程比例的滾轉力矩
 	TEST_EXPECT_NEAR(context, zero.moment_nm.x, -100000.0, kTolerance);
 	TEST_EXPECT_NEAR(context, half.moment_nm.x, -100000.0 * (1.0 - std::sqrt(0.5)), kTolerance);
 	TEST_EXPECT_NEAR(context, full.moment_nm.x, 0.0, kTolerance);
+
+	// 核對同一組輸入的側力
 	TEST_EXPECT_NEAR(context, zero.side_force_n.z, 0.0, kTolerance);
 	TEST_EXPECT_NEAR(context, half.side_force_n.z, -50000.0, kTolerance);
 	TEST_EXPECT_NEAR(context, full.side_force_n.z, -100000.0, kTolerance);

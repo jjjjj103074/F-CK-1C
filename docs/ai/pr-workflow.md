@@ -84,6 +84,9 @@ when all of the following hold:
 - The work is ready for review and the PR description matches the actual changes.
 - Applicable automated validation and required CI have passed, and their results
   apply to the current revisions.
+- For PRs changing first-party code or configuration, the
+  [comment standards check](change-review.md#standards-brief) covers the
+  cumulative diff, and identified violations have been corrected.
 - All confirmed deliverables planned for this branch are complete, including
   work that was initially unstarted or under design; any scope changes are explicit.
 - No known blocking defects remain to be fixed, and unfinished work is not hidden.

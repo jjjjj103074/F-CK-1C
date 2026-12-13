@@ -1,3 +1,4 @@
+# 檢查指定儲存庫的座艙裝置、資料參數與 Lua 介面邊界，彙整違規項目
 param(
     [string]$RepoRoot = '',
     [string]$ParameterAccessPath = ''
@@ -6,6 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+# 回傳座艙架構要求保留的裝置識別碼表
 function Get-ExpectedDeviceIds {
     return [ordered]@{
         Gear = 1
@@ -20,6 +22,7 @@ function Get-ExpectedDeviceIds {
     }
 }
 
+# 回傳指定或由腳本位置推得的儲存庫絕對路徑
 function Resolve-RepositoryRoot {
     param([string]$RequestedRoot)
 
@@ -29,6 +32,7 @@ function Resolve-RepositoryRoot {
     return [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 }
 
+# 回傳儲存庫相對路徑並統一使用斜線分隔
 function Get-RelativePath {
     param(
         [string]$Root,
@@ -38,6 +42,7 @@ function Get-RelativePath {
     return $Path.Substring($Root.Length + 1).Replace('\', '/')
 }
 
+# 依名稱與值分別索引自訂及原始 DCS 座艙參數
 function Get-CatalogMaps {
     param([object]$Catalog)
 
@@ -47,6 +52,8 @@ function Get-CatalogMaps {
         $customByValue[[string]$parameter.value] = $parameter
         $customByName[[string]$parameter.name] = $parameter
     }
+
+    # 索引原始 DCS 參數
     $rawByValue = @{}
     $rawByName = @{}
     foreach ($parameter in $Catalog.raw_dcs_cockpit_params) {
@@ -61,6 +68,7 @@ function Get-CatalogMaps {
     }
 }
 
+# 掃描指定儲存庫中的 C++ 寫入來源，回傳參數、存取類型及來源路徑
 function Get-CppWriterRows {
     param(
         [string]$Root,
@@ -86,6 +94,8 @@ function Get-CppWriterRows {
                 "Direct cockpit numeric update API is forbidden; " +
                 "use CockpitParameterEndpoint: $($file.FullName)")
         }
+
+        # 讀取 C++ 寫入者註冊的座艙參數
         $writerMatches = [regex]::Matches($text, $writerPattern)
         foreach ($match in $writerMatches) {
             $name = $match.Groups[1].Value
@@ -102,6 +112,7 @@ function Get-CppWriterRows {
     }
 }
 
+# 比對裝置表的識別碼及總項數並輸出不符項目
 function Test-DeviceIds {
     param([string]$Root)
 
@@ -115,6 +126,8 @@ function Test-DeviceIds {
                 "Stable device ID missing or changed: $($entry.Key)=$($entry.Value)")
         }
     }
+
+    # 核對裝置識別碼總數
     $assignments = [regex]::Matches(
         $text,
         '(?m)^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(\d+),?\s*$')
@@ -125,6 +138,7 @@ function Test-DeviceIds {
     }
 }
 
+# 回報由 EFM 管理的裝置出現在 Lua 裝置檔案或註冊表的情況
 function Test-RemovedCockpitDevices {
     param([string]$Root)
 
@@ -139,6 +153,8 @@ function Test-RemovedCockpitDevices {
             Write-Output "Removed cockpit device file was restored: $relativePath"
         }
     }
+
+    # 核對不由 Lua 註冊的裝置
     $deviceInitPath = Join-Path $Root 'Cockpit\Scripts\device_init.lua'
     $deviceInit = [IO.File]::ReadAllText($deviceInitPath)
     if ($deviceInit -match 'devices\.(Gear|Actuators|AUTOPILOT)' -or
@@ -147,6 +163,7 @@ function Test-RemovedCockpitDevices {
     }
 }
 
+# 檢查指定除錯顯示目錄只包含初始化與頁面 Lua 檔
 function Test-DebugIndicatorFiles {
     param([string]$Directory)
 
@@ -159,6 +176,7 @@ function Test-DebugIndicatorFiles {
     }
 }
 
+# 檢查除錯顯示的幕內渲染、參數、文字元件建構與版面配置
 function Test-DebugIndicatorPage {
     param([string]$Directory)
 
@@ -177,6 +195,7 @@ function Test-DebugIndicatorPage {
         Write-Output 'Debug Indicator Lua must remain display-only.'
     }
 
+    # 核對顯示頁面使用的參數
     $parameterMatches = [regex]::Matches(
         $page,
         'cockpit_params\.([A-Za-z_][A-Za-z0-9_]*)')
@@ -191,6 +210,8 @@ function Test-DebugIndicatorPage {
             'Debug Indicator must use only its visible, six text-block, ' +
             'and status parameters.')
     }
+
+    # 驗證文字區塊的產生方式及配置
     if ([regex]::Matches($page, 'CreateElement\("ceStringPoly"\)').Count -ne 1) {
         Write-Output 'Debug Indicator must use one reusable text-element factory.'
     }
@@ -205,6 +226,7 @@ function Test-DebugIndicatorPage {
     }
 }
 
+# 核對除錯頁只在螢幕座標的顯示宿主註冊一次
 function Test-DebugIndicatorRegistration {
     param([string]$Root)
 
@@ -222,6 +244,7 @@ function Test-DebugIndicatorRegistration {
     }
 }
 
+# 檢查鍵盤與搖桿的除錯頁切換命令皆為無預設綁定的單次按下
 function Test-DebugIndicatorBindings {
     param([string]$Root)
 
@@ -241,6 +264,7 @@ function Test-DebugIndicatorBindings {
     }
 }
 
+# 執行除錯顯示的檔案、頁面、註冊及輸入檢查
 function Test-DebugIndicatorBoundary {
     param([string]$Root)
 
@@ -251,6 +275,7 @@ function Test-DebugIndicatorBoundary {
     Test-DebugIndicatorBindings $Root
 }
 
+# 檢查 EFM 自動駕駛每個命令在鍵盤及搖桿各有一個按下值 1.0
 function Test-EfmAutopilotBindings {
     param([string]$Root)
 
@@ -281,6 +306,7 @@ function Test-EfmAutopilotBindings {
     }
 }
 
+# 核對磁航向的感測來源、發布參數、更新頻率及頁面可用性檢查
 function Test-MagneticHeadingObservationBoundary {
     param([string]$Root)
 
@@ -306,6 +332,7 @@ function Test-MagneticHeadingObservationBoundary {
     }
 }
 
+# 按參數值或帶星號的值找出自訂參數資料
 function Find-CatalogParameter {
     param(
         [hashtable]$Maps,
@@ -324,6 +351,7 @@ function Find-CatalogParameter {
     return $null
 }
 
+# 核對各座艙參數只有一個寫入來源且符合目錄記載
 function Test-SingleWriters {
     param(
         [object[]]$Rows,
@@ -352,6 +380,7 @@ function Test-SingleWriters {
     }
 }
 
+# 回報目錄宣告寫入者但未在來源發現寫入的座艙參數
 function Test-CatalogWritersObserved {
     param(
         [object[]]$Rows,
@@ -372,6 +401,7 @@ function Test-CatalogWritersObserved {
     }
 }
 
+# 回報 Lua 腳本中未登錄的字串參數及生成符號
 function Test-ParameterReferences {
     param(
         [string]$Root,
@@ -411,6 +441,7 @@ function Test-ParameterReferences {
     }
 }
 
+# 依規則樣式找出指定 Lua 呼叫出現在允許路徑以外的來源
 function Test-ExclusiveLuaApi {
     param(
         [string]$Root,
@@ -428,6 +459,7 @@ function Test-ExclusiveLuaApi {
     }
 }
 
+# 確認座艙 DCS 專用介面只出現在各自的轉接器
 function Test-AdapterOwnership {
     param([string]$Root)
 
@@ -458,6 +490,7 @@ function Test-AdapterOwnership {
     }
 }
 
+# 檢查模擬器掛載站觀測在介面失敗時是否發布無可用資料狀態
 function Test-WeaponStationFailureContract {
     param([string]$Root)
 
@@ -482,6 +515,8 @@ $catalogPath = Join-Path (
     $resolvedRoot) 'src\efm\F-CK-1C_EFM\DcsIds\CommandIds.json'
 $catalog = Get-Content -LiteralPath $catalogPath -Raw | ConvertFrom-Json
 $maps = Get-CatalogMaps $catalog
+
+# 取得座艙參數存取清單
 $inventoryRows = if ($ParameterAccessPath) {
     $accessPath = [IO.Path]::GetFullPath($ParameterAccessPath)
     if (-not (Test-Path -LiteralPath $accessPath -PathType Leaf)) {
@@ -493,6 +528,8 @@ $inventoryRows = if ($ParameterAccessPath) {
     $parameterCsv = & $generator -RepoRoot $resolvedRoot -ParametersOnly
     @($parameterCsv | ConvertFrom-Csv)
 }
+
+# 以 C++ 註冊結果核對參數寫入來源
 $cppWriterRows = @(Get-CppWriterRows $resolvedRoot $maps)
 $parameterRows = @(
     $inventoryRows | Where-Object {
@@ -501,6 +538,7 @@ $parameterRows = @(
     $cppWriterRows
 )
 
+# 執行座艙架構及參數所有權檢查
 $findings = @(
     Test-DeviceIds $resolvedRoot
     Test-RemovedCockpitDevices $resolvedRoot

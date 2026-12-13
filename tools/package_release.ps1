@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-    Create a clean F-CK-1C release package.
+    依指定版本建立 F-CK-1C 發行壓縮檔及 SHA256 檔案。
 
 .DESCRIPTION
-    Copies only runtime files and small user-facing documents into dist/F-CK-1C,
-    then creates dist/F-CK-1C-<Version>.zip and a SHA256 file.
+    將模組執行檔案與使用文件複製到 dist/F-CK-1C。
+    壓縮檔名稱為 dist/F-CK-1C-<Version>.zip，附帶同名的 SHA256 檔案。
 
 .EXAMPLE
     .\tools\package_release.ps1 -Version v0.1.0
@@ -34,6 +34,7 @@ $packageRoot = Join-Path $distRoot $ModuleName
 $zipPath = Join-Path $distRoot "$ModuleName-$Version.zip"
 $hashPath = "$zipPath.sha256"
 
+# 模組發行檔案清單
 $requiredFiles = @(
     'entry.lua',
     'F-CK-1C.lua',
@@ -70,6 +71,7 @@ $optionalDirs = @(
     'Options'
 )
 
+# 發行套件禁止項目
 $forbiddenRootEntries = @(
     '.git',
     '.github',
@@ -82,6 +84,7 @@ $forbiddenRootEntries = @(
 
 $forbiddenFilePattern = '\.(cpp|h|hpp|sln|vcxproj|filters|user|obj|pdb|ipdb|iobj|pch|exp|lib|ilk|tlog|lastbuildstate|ps1)$|^package(-lock)?\.json$'
 
+# 驗證指定路徑的正規化絕對路徑位於指定根目錄下
 function Assert-UnderRoot {
     param(
         [string]$Path,
@@ -97,6 +100,7 @@ function Assert-UnderRoot {
     }
 }
 
+# 驗證指定路徑位於儲存庫內後移除既有檔案或目錄
 function Remove-ExistingPath {
     param(
         [string]$Path
@@ -107,6 +111,7 @@ function Remove-ExistingPath {
     Remove-Item -LiteralPath $Path -Recurse -Force
 }
 
+# 檢查 Git 工作區是否乾淨，允許測試打包時可略過
 function Assert-GitWorkingTreeClean {
     if ($AllowDirty) { return }
 
@@ -128,6 +133,7 @@ function Assert-GitWorkingTreeClean {
     }
 }
 
+# 檢查打包前必須存在的模組執行檔案
 function Assert-RequiredRuntimeFiles {
     foreach ($file in $requiredRuntimeFiles) {
         $path = Join-Path $repoRootFull $file
@@ -137,6 +143,7 @@ function Assert-RequiredRuntimeFiles {
     }
 }
 
+# 將指定相對路徑的必要檔案複製至發行目錄，缺檔時回報錯誤
 function Copy-RequiredFile {
     param(
         [string]$RelativePath
@@ -152,6 +159,7 @@ function Copy-RequiredFile {
     Copy-Item -LiteralPath $source -Destination $destination -Force
 }
 
+# 在指定的相對路徑存在檔案時複製至發行目錄
 function Copy-OptionalFile {
     param(
         [string]$RelativePath
@@ -164,6 +172,7 @@ function Copy-OptionalFile {
     Copy-Item -LiteralPath $source -Destination $destination -Force
 }
 
+# 將指定相對路徑的必要目錄及內容複製至發行目錄，缺少時回報錯誤
 function Copy-RequiredDirectory {
     param(
         [string]$RelativePath
@@ -179,6 +188,7 @@ function Copy-RequiredDirectory {
     Copy-Item -LiteralPath $source -Destination $destination -Recurse -Force
 }
 
+# 在指定的相對路徑存在目錄時複製其內容至發行目錄
 function Copy-OptionalDirectory {
     param(
         [string]$RelativePath
@@ -191,6 +201,7 @@ function Copy-OptionalDirectory {
     Copy-Item -LiteralPath $source -Destination $destination -Recurse -Force
 }
 
+# 檢查發行目錄有無禁止打包的目錄或開發檔案
 function Assert-CleanPackage {
     foreach ($entry in $forbiddenRootEntries) {
         $path = Join-Path $packageRoot $entry
@@ -199,6 +210,7 @@ function Assert-CleanPackage {
         }
     }
 
+    # 搜尋禁止發布的開發檔案
     $forbiddenFiles = Get-ChildItem -LiteralPath $packageRoot -Recurse -File |
         Where-Object { $_.Name -match $forbiddenFilePattern }
     if ($forbiddenFiles) {
@@ -207,6 +219,7 @@ function Assert-CleanPackage {
     }
 }
 
+# 驗證發行目錄的材質目錄只包含 ZIP 檔案
 function Assert-TexturesAreArchived {
     $textureRoot = Join-Path $packageRoot 'Textures'
     $looseTextures = Get-ChildItem -LiteralPath $textureRoot -Recurse -File |
@@ -217,29 +230,35 @@ function Assert-TexturesAreArchived {
     }
 }
 
+# 將發行壓縮檔的 SHA256 及檔名寫入對應的驗證檔
 function Write-Sha256File {
     $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash
     $zipName = Split-Path -Leaf $zipPath
     Set-Content -Path $hashPath -Value "$hash *$zipName" -Encoding ASCII
 }
 
+# 驗證來源狀態與必要檔案
 Assert-GitWorkingTreeClean
 Assert-RequiredRuntimeFiles
 
+# 清理先前打包的產物
 New-Item -Path $distRoot -ItemType Directory -Force | Out-Null
 Remove-ExistingPath -Path $packageRoot
 Remove-ExistingPath -Path $zipPath
 Remove-ExistingPath -Path $hashPath
 New-Item -Path $packageRoot -ItemType Directory -Force | Out-Null
 
+# 依發行清單複製檔案與目錄
 foreach ($file in $requiredFiles) { Copy-RequiredFile -RelativePath $file }
 foreach ($file in $optionalFiles) { Copy-OptionalFile -RelativePath $file }
 foreach ($dir in $requiredDirs) { Copy-RequiredDirectory -RelativePath $dir }
 foreach ($dir in $optionalDirs) { Copy-OptionalDirectory -RelativePath $dir }
 
+# 檢查打包範圍與材質檔案
 Assert-CleanPackage
 Assert-TexturesAreArchived
 
+# 輸出發行壓縮檔與驗證雜湊
 Compress-Archive -Path $packageRoot -DestinationPath $zipPath -CompressionLevel Optimal
 Write-Sha256File
 

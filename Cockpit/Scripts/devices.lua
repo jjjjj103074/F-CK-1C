@@ -1,6 +1,6 @@
--- Stable DCS cockpit device IDs. Never compact or reuse reserved slots.
+-- DCS 座艙裝置編號固定
 devices = {
-    -- Reserved after migration; do not register or reuse IDs 1, 2, or 9.
+    -- 編號 1 2 9 為保留槽 不可註冊或重複分配
     Gear = 1,
     Actuators = 2,
     CMS = 3,

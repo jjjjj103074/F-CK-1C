@@ -17,9 +17,12 @@ PilotControls::PilotControls(const ThrottleLeverSignal& initial_throttle_levers)
 
 void PilotControls::setup(SystemSetup& setup)
 {
+	// 登錄操縱輸出的更新頻率與初值
 	setup.update_rate_hz(kProjectDefinedFallbackUpdateRateHz);
 	setup.publish(AircraftDataKeys::kPilotControlSignal, signal_);
 	setup.publish(AircraftDataKeys::kThrottleLeverSignal, throttle_levers_);
+
+	// 登錄可更新操縱輸入的指令
 	register_commands(setup);
 }
 
@@ -54,8 +57,12 @@ void PilotControls::register_commands(SystemSetup& setup)
 void PilotControls::step(const SystemStepContext& context, const AircraftDataView& aircraft, SystemResult& result)
 {
 	(void)aircraft;
+
+	// 推進三軸輸入並解析油門來源
 	primary_controls_ = ::Systems::update_primary_control_inputs(primary_controls_, context.dt_s);
 	::Systems::update_pilot_throttle_cmds(throttle_inputs_);
+
+	// 彙整並發布操縱與油門訊號
 	refresh_signal();
 	result.publish(AircraftDataKeys::kPilotControlSignal, signal_);
 	result.publish(AircraftDataKeys::kThrottleLeverSignal, throttle_levers_);
@@ -63,9 +70,12 @@ void PilotControls::step(const SystemStepContext& context, const AircraftDataVie
 
 void PilotControls::handle_command(const Command& command)
 {
+	// 將指令分派至各操縱輸入處理
 	handle_pitch_roll_command(command);
 	handle_yaw_command(command);
 	handle_throttle_command(command);
+
+	// 同步指令處理後的訊號
 	refresh_signal();
 }
 

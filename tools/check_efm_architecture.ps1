@@ -1,3 +1,4 @@
+# 掃描指定 EFM 模組的 C++ 路徑、檔案行數及依賴邊界，彙整違規項目
 param(
     [string]$ModuleRoot = ''
 )
@@ -5,10 +6,12 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+# 自有 C++ 來源的行數上限
 $maximumSourceLines = 700
 $sourceExtensions = @('.cpp', '.h', '.hpp')
 $findings = [System.Collections.Generic.List[string]]::new()
 
+# 將根目錄內的絕對來源路徑轉為模組相對路徑
 function Get-RelativeSourcePath {
     param(
         [string]$Root,
@@ -18,6 +21,7 @@ function Get-RelativeSourcePath {
     return $Path.Substring($Root.Length + 1)
 }
 
+# 由來源檔所在目錄及模組根目錄解析 include，回傳找到的完整檔案路徑
 function Resolve-LocalInclude {
     param(
         [IO.FileInfo]$Source,
@@ -38,6 +42,7 @@ function Resolve-LocalInclude {
     return $null
 }
 
+# 以規則名稱、來源及目標路徑記錄一筆依賴違規
 function Add-DependencyFinding {
     param(
         [string]$Source,
@@ -48,6 +53,7 @@ function Add-DependencyFinding {
     $findings.Add("$Rule`: $Source -> $Target")
 }
 
+# 檢查橋接層的核心依賴是否限於入口、契約與錯誤型別
 function Test-DcsBridgeDependency {
     param(
         [string]$Source,
@@ -66,6 +72,7 @@ function Test-DcsBridgeDependency {
     Add-DependencyFinding $Source $Target 'DcsBridge boundary violation'
 }
 
+# 回報指定系統跨用其他系統、橋接層或模擬層的依賴
 function Test-ConcreteSystemDependency {
     param(
         [string]$Source,
@@ -86,6 +93,7 @@ function Test-ConcreteSystemDependency {
     }
 }
 
+# 回報指定模型依賴系統層或其他模擬模型的情況
 function Test-SimulationModelDependency {
     param(
         [string]$Source,
@@ -107,6 +115,7 @@ function Test-SimulationModelDependency {
     }
 }
 
+# 回報共用層對橋接層、模擬層或系統層的依賴
 function Test-CommonDependency {
     param(
         [string]$Source,
@@ -121,6 +130,7 @@ function Test-CommonDependency {
     }
 }
 
+# 回報核心入口直接使用具體系統或模擬模型的依賴
 function Test-CoreFacadeDependency {
     param(
         [string]$Source,
@@ -134,6 +144,7 @@ function Test-CoreFacadeDependency {
     }
 }
 
+# 依來源及目標的模組相對路徑套用所有依賴規則
 function Test-Dependency {
     param(
         [string]$Source,
@@ -147,6 +158,7 @@ function Test-Dependency {
     Test-CoreFacadeDependency $Source $Target
 }
 
+# 掃描指定來源檔並將可解析至模組內的 include 交給依賴檢查
 function Test-Includes {
     param(
         [IO.FileInfo[]]$Sources,
@@ -159,6 +171,8 @@ function Test-Includes {
             if ($line -notmatch '^\s*#\s*include\s*["<]([^">]+)[">]') {
                 continue
             }
+
+            # 定位模組內的依賴目標
             $target = Resolve-LocalInclude $source $Matches[1] $Root
             if ($null -eq $target -or
                 -not $target.StartsWith(
@@ -166,12 +180,15 @@ function Test-Includes {
                     [StringComparison]::OrdinalIgnoreCase)) {
                 continue
             }
+
+            # 以模組相對路徑確認分層
             $targetPath = Get-RelativeSourcePath $Root $target
             Test-Dependency $sourcePath $targetPath
         }
     }
 }
 
+# 檢查核心根目錄只放置核心入口的 C++ 來源
 function Test-CoreRoot {
     param([string]$Root)
 
@@ -185,6 +202,7 @@ function Test-CoreRoot {
     }
 }
 
+# 回報禁止使用的 Data 與 Systems 根目錄中的檔案
 function Test-LegacyPaths {
     param([string]$Root)
 
@@ -200,6 +218,7 @@ function Test-LegacyPaths {
     }
 }
 
+# 核對自有 C++ 來源的最大行數，略過 SDK 與第三方標頭
 function Test-FileSizes {
     param(
         [IO.FileInfo[]]$Sources,
@@ -230,6 +249,7 @@ if (-not (Test-Path -LiteralPath $resolvedRoot -PathType Container)) {
     throw "EFM module root does not exist: $resolvedRoot"
 }
 
+# 掃描來源並檢查架構與檔案限制
 $sources = @(
     Get-ChildItem -LiteralPath $resolvedRoot -Recurse -File |
         Where-Object { $sourceExtensions -contains $_.Extension }
@@ -239,6 +259,7 @@ Test-LegacyPaths $resolvedRoot
 Test-FileSizes $sources $resolvedRoot
 Test-Includes $sources $resolvedRoot
 
+# 回報累計的違規項目
 if ($findings.Count -ne 0) {
     throw "EFM architecture check failed:`n$($findings -join "`n")"
 }

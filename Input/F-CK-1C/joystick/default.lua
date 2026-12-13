@@ -1,4 +1,7 @@
+-- 以 DCS 通用搖桿配置作為模組鍵位的基底
 local res = external_profile("Config/Input/Aircrafts/common_joystick_binding.lua")
+
+-- 共用座艙裝置與命令識別碼
 local cscripts = folder .. "../../../Cockpit/Scripts/"
 dofile(cscripts .. "devices.lua")
 dofile(cscripts .. "command_defs.lua")
@@ -93,7 +96,7 @@ join(res.keyCommands, {
     { down = device_commands.NoseTurnUp, name = _("Nose Wheel Steering - OFF"), category = { _("Systems") } },
     { down = device_commands.NoseTurnDown, name = _("Nose Wheel Steering - ON"), category = { _("Systems") } },
 
-    -- F-16A/B-reference master and mode switches; not confirmed F-CK-1C data.
+    -- 模擬自動駕駛的主開關與模式鍵位參考 F-16A/B
     { down = device_commands.APMasterOn, value_down = 1.0, name = _("AP AUTOPILOT Switch - ON"), category = { _("Autopilot") } },
     { down = device_commands.APMasterOff, value_down = 1.0, name = _("AP AUTOPILOT Switch - OFF"), category = { _("Autopilot") } },
     { down = device_commands.APBypass, up = device_commands.APBypass, value_down = 1.0, value_up = 0.0, name = _("AP Bypass (Hold)"), category = { _("Autopilot") } },

@@ -1,27 +1,28 @@
+-- 機體動畫的 DCS 模型參數編號
 arguments = {}
-arguments["angle_of_draw_nose_gear"] = 0 -- 0: Retracted | 1: Extended
+arguments["angle_of_draw_nose_gear"] = 0 -- 0 收起 1 放下
 
-arguments["steering_angle_nose_gear"] = 2 -- -1: Clockwise max | 0: Center | 1: Counter-clockwise max
+arguments["steering_angle_nose_gear"] = 2 -- −1 順時針極限 0 居中 1 逆時針極限
 
-arguments["angle_of_draw_right_gear"] = 3 -- 0: Retracted | 1: Extended
+arguments["angle_of_draw_right_gear"] = 3 -- 0 收起 1 放下
 
-arguments["angle_of_draw_left_gear"] = 5 -- 0: Retracted | 1: Extended
+arguments["angle_of_draw_left_gear"] = 5 -- 0 收起 1 放下
 
-arguments["angle_of_draw_left_flap"] = 9 -- Left slot, 0: Up | 1: Down
+arguments["angle_of_draw_left_flap"] = 9 -- 左側前緣縫翼 0 向上 1 向下
 
-arguments["angle_of_draw_right_flap"] = 10 -- Right slot, 0: Up | 1: Down
+arguments["angle_of_draw_right_flap"] = 10 -- 右側前緣縫翼 0 向上 1 向下
 
-arguments["angle_of_draw_right_aileron"] = 11 -- Right flaperon, -1: Down | 1: Up
+arguments["angle_of_draw_right_aileron"] = 11 -- 右側襟副翼 −1 向下 1 向上
 
-arguments["angle_of_draw_left_aileron"] = 12 -- Left flaperon, -1: Down | 1: Up
+arguments["angle_of_draw_left_aileron"] = 12 -- 左側襟副翼 −1 向下 1 向上
 
-arguments["angle_of_draw_right_stabilizer"] = 15 -- -1: Tail edge down | 1: Tail edge up
+arguments["angle_of_draw_right_stabilizer"] = 15 -- −1 後緣向下 1 後緣向上
 
-arguments["angle_of_draw_left_stabilizer"] = 16 -- -1: Tail edge down | 1: Tail edge up
+arguments["angle_of_draw_left_stabilizer"] = 16 -- −1 後緣向下 1 後緣向上
 
-arguments["angle_of_draw_right_rudder"] = 17 -- -1: Counterclockwise | 1: Clockwise
+arguments["angle_of_draw_right_rudder"] = 17 -- −1 逆時針 1 順時針
 
-arguments["hook"] = 25 -- 0: Retracted | 1: Extended
+arguments["hook"] = 25 -- 0 收起 1 放下
 
-arguments["draw_angle_of_canopy"] = 38 -- 0: Closed | 0.9: Elevated | 1: No draw
+arguments["draw_angle_of_canopy"] = 38 -- 0 關閉 0.9 抬起 1 隱藏
 

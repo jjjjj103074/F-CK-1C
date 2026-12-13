@@ -9,6 +9,7 @@ namespace
 {
 constexpr size_t kEventMessageCapacity = 1200;
 
+/// @brief 將啟動模式轉成日誌識別字。
 const char* start_mode_name(Core::StartMode mode)
 {
 	switch (mode)
@@ -155,12 +156,15 @@ void EfmEventReporter::log_cockpit_parameter_events(const CockpitParameterEvents
 	{
 		const CockpitParameterEvent& event = events.items[index];
 		char message[kEventMessageCapacity];
+		// 將恢復事件記為資訊
 		if (event.type == CockpitParameterEventType::Recovery)
 		{
 			snprintf(message, sizeof(message), "cockpit parameter=%s recovered", event.parameter_name);
 			write(EventLevel::Info, latest_simulation_time(), message);
 			continue;
 		}
+
+		// 格式化失效原因及可選數值
 		if (event.has_value)
 		{
 			snprintf(message,

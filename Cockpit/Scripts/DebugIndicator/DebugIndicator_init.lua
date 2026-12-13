@@ -4,6 +4,7 @@ indicator_type = indicator_types.COMMON
 purposes = { render_purpose.SCREENSPACE_INSIDE_COCKPIT }
 screenspace_scale = 4
 
+-- 座艙除錯指示器的初始頁面與子頁配置
 id_Page = {
     MAIN = 0,
 }

@@ -35,7 +35,9 @@ struct AerodynamicsConfig
 	std::vector<double> cy_max_table;
 };
 
+/// @brief 驗證幾何尺寸、查表資料與簡易飛行角度限制，配置無效時拋出 std::invalid_argument。
 void validate_aerodynamics_config(const AerodynamicsConfig& config);
+/// @brief 回傳此模擬模型的 F-CK-1C 固定設定。
 const AerodynamicsConfig& fck1c_aerodynamics_config();
 }
 }

@@ -28,6 +28,7 @@ constexpr double kUpdatedFirstStationFuel = 4.0;
 constexpr double kTotalStationFuel = 30.0;
 constexpr double kUpdatedTotalStationFuel = 24.0;
 
+/// @brief 核對已消耗燃油形成的質量變化、機體座標及慣量欄位。
 void test_mass_properties_projects_consumed_fuel(Tests::Context& context)
 {
 	Core::Simulation::MassPropertiesModel model;
@@ -42,12 +43,14 @@ void test_mass_properties_projects_consumed_fuel(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, result.delta.moment_of_inertia_delta_kg_m2.x, 0.0, kTolerance);
 }
 
+/// @brief 確認沒有燃油消耗時不產生可用的質量變化。
 void test_mass_properties_ignores_zero_consumption(Tests::Context& context)
 {
 	Core::Simulation::MassPropertiesModel model;
 	TEST_EXPECT(context, !model.step({}).available);
 }
 
+/// @brief 依指定流率及影格時長核對燃油消耗量。
 void test_fuel_consumes_registered_demand(Tests::Context& context)
 {
 	Core::Systems::Fuel fuel;
@@ -58,21 +61,27 @@ void test_fuel_consumes_registered_demand(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, data.consumed_mass_kg, kExpectedConsumption, kTolerance);
 }
 
+/// @brief 確認抑制僅在指定影格阻止扣除燃油，仍報告流率，下一影格恢復消耗。
 void test_fuel_suppression_is_one_frame_and_preserves_flow(Tests::Context& context)
 {
 	Core::Systems::Fuel fuel;
 	fuel.set_internal_fuel(kInternalFuel);
+
+	// 驗證抑制燃油扣除時仍發布流率
 	fuel.begin_frame(true);
 	const Core::FuelData suppressed = fuel.step({ kFlowRate }, kFrameDt);
 	TEST_EXPECT_NEAR(context, fuel.internal_fuel_kg(), kInternalFuel, kTolerance);
 	TEST_EXPECT_NEAR(context, suppressed.total_fuel_flow_kg_s, kFlowRate, kTolerance);
 	TEST_EXPECT_NEAR(context, suppressed.consumed_mass_kg, 0.0, kTolerance);
+
+	// 驗證解除抑制後恢復燃油扣除
 	fuel.begin_frame(false);
 	const Core::FuelData resumed = fuel.step({ kFlowRate }, kFrameDt);
 	TEST_EXPECT_NEAR(context, fuel.internal_fuel_kg(), kConsumedInternalFuel, kTolerance);
 	TEST_EXPECT_NEAR(context, resumed.consumed_mass_kg, kExpectedConsumption, kTolerance);
 }
 
+/// @brief 確認同一影格內的兩次週期消耗累加，並核對內油餘額。
 void test_fuel_accumulates_multiple_ticks_within_one_frame(Tests::Context& context)
 {
 	Core::Systems::Fuel fuel;
@@ -84,6 +93,7 @@ void test_fuel_accumulates_multiple_ticks_within_one_frame(Tests::Context& conte
 	TEST_EXPECT_NEAR(context, fuel.internal_fuel_kg(), kTwoTickRemainingInternalFuel, kTolerance);
 }
 
+/// @brief 確認外油依掛點加總，同一掛點的更新取代原值。
 void test_external_fuel_is_aggregated_by_station(Tests::Context& context)
 {
 	Core::Systems::Fuel fuel;
@@ -92,13 +102,18 @@ void test_external_fuel_is_aggregated_by_station(Tests::Context& context)
 	fuel.set_external_fuel(
 	    { kSecondFuelStation, kSecondStationFuel, { kSecondFuelStation, kMassPositionZ, kMassPositionZ } });
 	TEST_EXPECT_NEAR(context, fuel.external_fuel_kg(), kTotalStationFuel, kTolerance);
+
+	// 驗證同一掛點的新值取代原值
 	fuel.set_external_fuel(
 	    { kFirstFuelStation, kUpdatedFirstStationFuel, { kMassPositionY, kMassPositionZ, kMassPositionZ } });
 	TEST_EXPECT_NEAR(context, fuel.external_fuel_kg(), kUpdatedTotalStationFuel, kTolerance);
+
+	// 清空掛點後重新核對外油總量
 	fuel.set_external_fuel({ kSecondFuelStation, kMassPositionZ, {} });
 	TEST_EXPECT_NEAR(context, fuel.external_fuel_kg(), kUpdatedFirstStationFuel, kTolerance);
 }
 
+/// @brief 確認外油耗盡後改扣內油，總消耗仍等於該影格的需求。
 void test_consumption_crosses_external_fuel_boundary(Tests::Context& context)
 {
 	Core::Systems::Fuel fuel;

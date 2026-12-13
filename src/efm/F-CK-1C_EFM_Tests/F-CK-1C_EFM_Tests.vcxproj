@@ -50,6 +50,8 @@
       <OptimizeReferences>true</OptimizeReferences>
     </Link>
   </ItemDefinitionGroup>
+
+  <!-- 直接編譯 DLL 共用核心供原生測試執行 -->
   <Import Project="..\EfmCore.props" />
   <ItemGroup>
     <ClInclude Include="TestHarness.h" />

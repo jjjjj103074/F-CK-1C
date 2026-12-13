@@ -51,11 +51,14 @@ CockpitParameterEvents CockpitSnapshotExporter::export_snapshot(const Core::Cock
 {
 	std::lock_guard<std::mutex> lock(mutex_);
 	CockpitParameterEvents events;
+	// 發布快照可用性、版本、時間與推力測試狀態
 	events = events.merged(write_parameter(Parameter::Available, snapshot.status.available ? 1.0 : 0.0));
 	events = events.merged(write_parameter(Parameter::Revision, static_cast<double>(snapshot.status.revision)));
 	events = events.merged(write_parameter(Parameter::TimeS, snapshot.simulation_time_s));
 	events = events.merged(
 	    write_parameter(Parameter::MaxPowerSwitch, snapshot.propulsion_test_thrust_cut_requested ? 0.0 : 1.0));
+
+	// 發布自動飛控快照
 	events = events.merged(export_automatic_flight_control(snapshot.automatic_flight_control));
 	return events;
 }
@@ -74,10 +77,14 @@ CockpitParameterEvents CockpitSnapshotExporter::export_automatic_flight_control(
 	WRITE_AP(ApBankAngleReference, snapshot.bank_angle_reference_rad);
 	WRITE_AP(ApThrottleCommand, snapshot.throttle_command_normalized);
 	WRITE_AP(ApBypassActive, snapshot.bypass_active ? 1.0 : 0.0);
+
+	// 發布轉換為座艙單位的目標值
 	WRITE_AP(ApTargetAltitudeFt, snapshot.target_altitude_ft);
 	WRITE_AP(ApTargetHeadingDeg, static_cast<double>(snapshot.target_heading_deg));
 	WRITE_AP(ApTargetSpeedKts, snapshot.target_speed_mps * kKnotsPerMeterPerSecond);
 	WRITE_AP(ApTargetPitchDeg, snapshot.target_pitch_rad * Common::kDegPerRad);
+
+	// 發布自動飛控與自動油門的拒絕、解除原因
 	WRITE_AP(ApEngageRejectionReason, static_cast<double>(snapshot.autopilot_engage_rejection_reason));
 	WRITE_AP(ApDisengageReason, static_cast<double>(snapshot.autopilot_disengage_reason));
 	WRITE_AP(ApAutoThrottleEngageRejectionReason, static_cast<double>(snapshot.auto_throttle_engage_rejection_reason));

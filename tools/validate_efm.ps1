@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Validate a PR submission or its simulated merge without replacing bin/F-CK-1C_EFM.dll.
+    檢查 PR 提交或模擬合併的 EFM 產物與來源完整性，輸出 JSON 報告及 Markdown 摘要。
 #>
 param([ValidateSet('Submission', 'Merge')][string]$Phase = 'Submission',
     [string]$RepoRoot = '', [string]$ReportDirectory = '', [string]$ExpectedHead = '', [string]$SubmittedDllPath = '',
@@ -13,6 +13,8 @@ if (-not $RepoRoot) { $RepoRoot = Split-Path -Parent $PSScriptRoot }
 $RepoRoot = (Resolve-Path -LiteralPath $RepoRoot).Path
 if (-not $ReportDirectory) { $ReportDirectory = Join-Path $RepoRoot ('tmp\pr-validation\' + $Phase.ToLowerInvariant()) }
 [IO.Directory]::CreateDirectory($ReportDirectory) | Out-Null
+
+# 建立報告並解析檢查選項
 $report = [ordered]@{ phase = $Phase; status = 'running'; dcs = 'not_run'; steps = [Collections.Generic.List[object]]::new(); hashes = @{} }
 $failure = $null
 $run = @{}
@@ -23,6 +25,7 @@ foreach ($name in $names) { $run[$name] = 'all' -in $selected -or $name -in $sel
 if ($run.validation) { $run.dll = $true }
 if ($run.analysis -and -not ($run.dll -or $run.native)) { throw '靜態分析需搭配 DLL 或原生測試建置。' }
 
+# 執行已啟用的檢查並在驗證報告記錄結果、耗時或錯誤
 function Invoke-ValidationStep {
     param([string]$Name, [scriptblock]$Action, [bool]$Enabled = $true)
 
@@ -35,12 +38,14 @@ function Invoke-ValidationStep {
     finally { $watch.Stop(); $step.seconds = [math]::Round($watch.Elapsed.TotalSeconds, 2) }
 }
 
+# 檢查上一個外部命令的結束碼，失敗時附上檢查名稱與結束碼
 function Assert-ExternalSuccess {
     param([string]$Name)
     if ($LASTEXITCODE -ne 0) { throw "$Name 失敗（結束碼 $LASTEXITCODE）。" }
 }
 
 try {
+    # 驗證提交版本與受控來源
     if ($ExpectedHead) {
         Invoke-ValidationStep '提交版本' {
             if ($ExpectedHead -notmatch '^[a-fA-F0-9]{40}$') { throw 'ExpectedHead 需為完整提交 SHA。' }
@@ -64,6 +69,8 @@ try {
         $report['toolchain'] = Get-EfmBuildProfile $RepoRoot
         & (Join-Path $PSScriptRoot 'check_efm_toolchain.ps1') -RepoRoot $RepoRoot -MsBuildPath $MsBuildPath
     } ($run.dll -or $run.native)
+
+    # 記錄檢查前的來源內容及提交 DLL
     $sourceFingerprint = Get-EfmSourceFingerprint $RepoRoot
     if ($run.dll) {
         $uploadedPath = if ($SubmittedDllPath) { (Resolve-Path -LiteralPath $SubmittedDllPath).Path } else { Join-Path $RepoRoot 'bin\F-CK-1C_EFM.dll' }
@@ -75,6 +82,8 @@ try {
         $originalHash = Get-EfmSha256 $uploadedPath
     }
     $buildResult = $null
+
+    # 重建 DLL 並比對提交雜湊
     $dllBuildLabel = if ($run.analysis) { 'DLL 編譯／分析' } else { 'DLL 重建' }
     Invoke-ValidationStep $dllBuildLabel {
         $script:buildResult = Invoke-EfmNativeBuild -RepoRoot $RepoRoot -Target Dll -MsBuildPath $MsBuildPath -LogDirectory $ReportDirectory -Analyze:$run.analysis
@@ -91,12 +100,15 @@ try {
         Write-Output "DLL 雜湊一致：$rebuiltHash"
     } $run.dll
     if ($Phase -eq 'Submission') {
+        # 核對提交 DLL 的接口及載入行為
         Invoke-ValidationStep 'DLL 接口' {
             & (Join-Path $PSScriptRoot 'check_efm_exports.ps1') -DllPath $uploadedCopy -BaselinePath (Join-Path $RepoRoot 'src\efm\F-CK-1C_EFM\DcsBridge\EfmExports.baseline.txt') -DumpbinPath (Join-Path $script:buildResult.Toolchain 'bin\Hostx64\x64\dumpbin.exe')
         } $run.dll
         Invoke-ValidationStep 'DLL 載入／卸載' {
             & (Join-Path $PSScriptRoot 'check_efm_dll.ps1') -DllPath $uploadedCopy -BaselinePath (Join-Path $RepoRoot 'src\efm\F-CK-1C_EFM\DcsBridge\EfmExports.baseline.txt') -ExpectedSha256 $uploadedHash
         } $run.dll
+
+        # 執行架構與生成器檢查
         foreach ($fixture in @(
             @('架構測試', 'architecture', 'test_efm_architecture_checker.ps1'),
             @('系統目錄產生器', 'catalog', 'test_system_catalog_generator.ps1'),
@@ -111,9 +123,11 @@ try {
         }
     }
     if ($Phase -eq 'Submission') {
-        # 驗證工具與分析規則測試共用指定的 MSBuild
+        # 設定兩組測試共用的 MSBuild
         $toolchainArguments = @()
         if ($MsBuildPath) { $toolchainArguments = @('-MsBuildPath', $MsBuildPath) }
+
+        # 驗證檢查流程與靜態分析規則
         Invoke-ValidationStep '驗證工具' {
             & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'test_efm_validation.ps1') -DllPath $uploadedCopy @toolchainArguments
             Assert-ExternalSuccess '驗證工具測試'
@@ -123,6 +137,8 @@ try {
             Assert-ExternalSuccess '分析規則測試'
         } $run.validation
     }
+
+    # 建置並執行原生測試
     $testsBuildLabel = if ($run.analysis) { '測試編譯／分析' } else { '測試編譯' }
     Invoke-ValidationStep $testsBuildLabel {
         $script:testBuild = Invoke-EfmNativeBuild -RepoRoot $RepoRoot -Target Tests -MsBuildPath $MsBuildPath -LogDirectory $ReportDirectory -Analyze:$run.analysis
@@ -151,6 +167,8 @@ try {
         }
         finally { $test.Dispose() }
     } $run.native
+
+    # 核對檢查前後的來源與提交 DLL
     Invoke-ValidationStep '來源完整性' {
         if ((Get-EfmSourceFingerprint $RepoRoot) -ne $sourceFingerprint) { throw '驗證改動了來源或設定，請檢查建置與測試腳本。' }
         if ($run.dll -and ((Get-EfmSha256 $uploadedPath) -ne $originalHash -or (Get-EfmSha256 $uploadedCopy) -ne $uploadedHash)) { throw '驗證改動了提交 DLL，請檢查驗證腳本。' }
@@ -159,6 +177,7 @@ try {
 }
 catch { $report.status = 'failed'; $report['error'] = $_.Exception.Message; $failure = $_ }
 finally {
+    # 輸出檢查報告及摘要
     $encoding = [Text.UTF8Encoding]::new($false)
     [IO.File]::WriteAllText((Join-Path $ReportDirectory 'report.json'), ($report | ConvertTo-Json -Depth 8), $encoding)
     $phaseLabel = if ($Phase -eq 'Submission') { '提交檢查' } else { '合併檢查' }

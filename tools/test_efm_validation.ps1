@@ -1,4 +1,5 @@
-﻿param([string]$DllPath = '', [string]$MsBuildPath = '')
+﻿# 驗證 DLL 檢查、工具鏈篩選與 PR 模擬合併的行為
+param([string]$DllPath = '', [string]$MsBuildPath = '')
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -8,6 +9,8 @@ if (-not $DllPath) { $DllPath = Join-Path $repoRoot 'bin\F-CK-1C_EFM.dll' }
 $fixtureRoot = Join-Path $repoRoot ('tmp\efm-validation-tests-' + [Guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($fixtureRoot) | Out-Null
 $checks = 0
+
+# 執行指定案例，核對例外訊息樣式並累計通過數量
 function Expect-Failure {
     param([string]$Name, [scriptblock]$Action, [string]$Pattern)
     try { & $Action | Out-Null }
@@ -19,6 +22,7 @@ function Expect-Failure {
     throw "$Name unexpectedly passed."
 }
 try {
+    # 驗證 DLL 雜湊、映像及接口不符的診斷
     Expect-Failure 'Wrong submitted hash' { & (Join-Path $PSScriptRoot 'check_efm_dll.ps1') -DllPath $DllPath -ExpectedSha256 ('0' * 64) } '載入前 DLL 雜湊不符'
     $invalid = Join-Path $fixtureRoot 'invalid.dll'
     [IO.File]::WriteAllBytes($invalid, [Text.Encoding]::ASCII.GetBytes('not a Windows DLL'))
@@ -26,12 +30,16 @@ try {
     $missingBaseline = Join-Path $fixtureRoot 'missing-export.txt'
     [IO.File]::WriteAllText($missingBaseline, 'ed_fm_missing_fixture_export')
     Expect-Failure 'Missing required export' { & (Join-Path $PSScriptRoot 'check_efm_dll.ps1') -DllPath $DllPath -BaselinePath $missingBaseline } '缺少 DLL 接口'
+
+    # 驗證指定 SDK 不存在時的診斷
     $realTools = (Find-EfmBuildTools -RepoRoot $repoRoot -MsBuildPath $MsBuildPath).Toolchain
     $profile = Get-EfmBuildProfile $repoRoot
     $fakeSdk = Join-Path $fixtureRoot 'sdk'
     Expect-Failure 'Missing requested SDK' {
         & (Join-Path $PSScriptRoot 'check_efm_toolchain.ps1') -ToolchainRoot $realTools -SdkRoot $fakeSdk
     } '缺少 Windows SDK'
+
+    # 比對自動搜尋與指定工具版本的拒絕行為
     $fakeInstance = Join-Path $fixtureRoot 'incompatible-vs'
     $fakeBuild = Join-Path $fakeInstance 'MSBuild\Current\Bin\MSBuild.exe'
     [IO.Directory]::CreateDirectory((Split-Path -Parent $fakeBuild)) | Out-Null
@@ -47,6 +55,8 @@ try {
     Expect-Failure 'Explicit incompatible MSBuild must not fall back' {
         Select-EfmBuildTools -RepoRoot $repoRoot -Instances $candidates -MsBuildPath $fakeBuild
     } '工具版本不符：MSBuild.exe'
+
+    # 逐一核對工具版本不符的診斷
     $profileRepo = Join-Path $fixtureRoot 'profile-repo'
     $profileFile = Join-Path $profileRepo 'src\efm\EfmBuild.props'
     [IO.Directory]::CreateDirectory((Split-Path -Parent $profileFile)) | Out-Null
@@ -60,6 +70,8 @@ try {
         } ('工具版本不符：' + [regex]::Escape($entry[1]))
         $profileXml.GetElementsByTagName($entry[0])[0].InnerText = $profile[$entry[0]]
     }
+
+    # 驗證模擬合併保存提交 DLL
     $gitRepo = Join-Path $fixtureRoot 'merge-repo'
     [IO.Directory]::CreateDirectory((Join-Path $gitRepo 'bin')) | Out-Null
     [IO.Directory]::CreateDirectory((Join-Path $gitRepo 'tools')) | Out-Null

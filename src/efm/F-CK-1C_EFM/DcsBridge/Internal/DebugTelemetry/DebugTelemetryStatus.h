@@ -12,6 +12,7 @@ namespace Internal
 {
 inline constexpr std::size_t kDebugTelemetryFailureMessageCapacity = 256;
 
+/// @brief 目前飛行的發佈失敗摘要，序號用於識別跨飛行的新錯誤。
 struct DebugTelemetryHubStatus
 {
 	std::uint64_t failure_sequence = 0;
@@ -22,6 +23,7 @@ struct DebugTelemetryHubStatus
 	std::array<char, kDebugTelemetryFailureMessageCapacity> message = {};
 };
 
+/// @brief 除錯 CSV 可寫入狀態、系統錯誤碼與失敗操作名稱。
 struct DebugCsvStatus
 {
 	bool ready = false;

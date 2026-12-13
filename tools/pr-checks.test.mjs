@@ -74,6 +74,7 @@ test('cockpit checks cover source and tool inputs without requiring a native bui
         'Source-rule checks run in submission, alongside architecture and generator checks.');
 });
 
+/** 建立暫存儲存庫並提供 Git、檔案與提交操作 */
 function fixture(context) {
     const prefix = path.join(os.tmpdir(), 'fck1c-pr-gates-');
     const root = fs.mkdtempSync(prefix);
@@ -82,11 +83,19 @@ function fixture(context) {
         assert.ok(path.resolve(root).startsWith(prefix));
         fs.rmSync(root, {recursive: true, force: true});
     });
+
+    /** 執行測試儲存庫的 Git 命令並回傳去除尾端空白的輸出 */
     const git = args => execFileSync('git', args, {cwd: root, encoding: 'utf8', windowsHide: true}).trim();
+
+
+    /** 在測試儲存庫寫入指定路徑的內容 */
     const write = (file, contents) => {
         fs.mkdirSync(path.dirname(path.join(root, file)), {recursive: true});
         fs.writeFileSync(path.join(root, file), contents);
     };
+
+
+    /** 提交測試儲存庫全部變更並回傳 SHA */
     const commit = () => {
         git(['add', '-A']);
         git(['-c', 'user.name=GatesTest', '-c', 'user.email=gates@example.invalid', 'commit', '--quiet', '-m', 'fixture']);
@@ -116,16 +125,22 @@ test('whole-PR diff covers earlier commits, deletion and rename out of runtime s
 test('merge gates include target-only source changes and reject missing/wrong revisions', context => {
     const {root, git, write, commit} = fixture(context);
     write(runtime + 'A.cpp', 'int value = 1;');
+
+    // 建立來源與目標分支的共同起點
     const ancestor = commit();
     write(runtime + 'A.cpp', 'int value = 2;');
     const base = commit();
     git(['checkout', '--quiet', '--detach', ancestor]);
     write('docs/new.md', 'PR docs only');
     const head = commit();
+
+    // 驗證只有合併檢查採用目標分支的變更
     assert.equal(planChecks(root, head, base, 'Submission').dll, false);
     assert.equal(planChecks(root, head, base, 'Merge').dll, true);
     assert.equal(planChecks(root, head, base, 'Submission').analysis, false);
     assert.equal(planChecks(root, head, base, 'Merge').analysis, true, 'Base-only C++ changes require merge analysis.');
+
+    // 驗證版本與階段有誤時停止規劃
     assert.throws(() => planChecks(root, ancestor, base, 'Merge'), /Checkout does not match/);
     assert.throws(() => planChecks(root, head, '--all', 'Submission'), /full head\/base/);
     assert.throws(() => planChecks(root, head, '0'.repeat(40), 'Submission'));
@@ -138,6 +153,8 @@ test('cockpit gates export through the existing workflow check list and summary'
     const base = commit();
     write('Cockpit/Scripts/device_init.lua', '-- fixture cockpit change');
     const head = commit();
+
+    // 比較工作流程輸出與文字摘要
     const output = path.join(root, 'workflow-output.txt');
     const result = spawnSync(process.execPath, [path.join(repository, 'tools/pr-checks.mjs'), head, base],
         {cwd: root, env: {...process.env, GITHUB_OUTPUT: output}, encoding: 'utf8', windowsHide: true, timeout: 30000});
@@ -158,6 +175,8 @@ for (const [failure, expectedSteps] of [
             const {root, write} = fixture(context);
             write('tools/validate_efm.ps1', fs.readFileSync(path.join(repository, 'tools/validate_efm.ps1')));
             write('tools/efm-build-common.ps1', "function Get-EfmSourceFingerprint { 'fixture sources' }");
+
+            // 模擬座艙檢查失敗以驗證報告處理
             for (const [script, name] of [['check_cockpit_architecture.ps1', '座艙架構'],
                 ['test_cockpit_architecture_checker.ps1', '座艙架構測試']]) {
                 write(`tools/${script}`, failure === name ? "throw 'Injected cockpit failure.'" : '# successful fixture');
@@ -193,6 +212,8 @@ function Invoke-EfmNativeBuild { @{Output = (Join-Path $RepoRoot 'rebuilt.dll')}
         write('tools/check_efm_dll.ps1', "throw 'Must not execute the DLL before a matching hash.'");
         write('bin/F-CK-1C_EFM.dll', 'unchanged uploaded artifact');
         write('rebuilt.dll', 'new result from changed source');
+
+        // 以來源變更選取 DLL 檢查
         const checks = Object.entries(selectChecks([runtime + 'Core/A.cpp']))
             .filter(([key, run]) => run && !['format', 'tools'].includes(key)).map(([key]) => key).join(',');
         const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',

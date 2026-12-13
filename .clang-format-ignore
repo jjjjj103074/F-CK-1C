@@ -1,4 +1,4 @@
-# Third-party SDK headers and generated code retain their source formatting.
+# 保留第三方 SDK、函式庫與產生檔原有排版
 src/efm/F-CK-1C_EFM/include/**
 src/efm/F-CK-1C_EFM/ThirdParty/**
 **/*.g.*

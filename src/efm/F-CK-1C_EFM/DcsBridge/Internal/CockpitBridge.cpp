@@ -16,11 +16,13 @@ constexpr double kCelsiusZeroInKelvin = 273.15;
 constexpr double kMaximumExactInteger = 9007199254740991.0;
 constexpr int kNoWeaponStation = -1;
 
+/// @brief 判斷座艙旗標是否高於啟用閾值。
 bool is_enabled(double value)
 {
 	return value > kEnabledThreshold;
 }
 
+/// @brief 將 minimum 至 int 上限之間的整數座艙值轉成 int，其餘回傳空值。
 std::optional<int> to_integer(double value, int minimum)
 {
 	if (value < static_cast<double>(minimum) || value > static_cast<double>((std::numeric_limits<int>::max)()) ||
@@ -31,6 +33,7 @@ std::optional<int> to_integer(double value, int minimum)
 	return static_cast<int>(value);
 }
 
+/// @brief 將 [0, 2^53−1] 內的整數座艙值轉成版本號，其餘回傳空值。
 std::optional<std::uint64_t> to_revision(double value)
 {
 	if (value < 0.0 || value > kMaximumExactInteger || std::trunc(value) != value)
@@ -40,6 +43,7 @@ std::optional<std::uint64_t> to_revision(double value)
 	return static_cast<std::uint64_t>(value);
 }
 
+/// @brief 將數值轉成現有雷達模式列舉，無效時回傳空值。
 std::optional<Core::RadarMode> to_radar_mode(double value)
 {
 	const int maximum = static_cast<int>(Core::RadarMode::SingleTargetTrack);
@@ -51,6 +55,7 @@ std::optional<Core::RadarMode> to_radar_mode(double value)
 	return static_cast<Core::RadarMode>(*parsed);
 }
 
+/// @brief 將座艙原因碼轉成失效原因列舉，代碼無效時回傳 InvalidNumeric。
 Core::ObservationInvalidReason to_invalid_reason(double value)
 {
 	const int maximum = static_cast<int>(Core::ObservationInvalidReason::StationApiError);
@@ -62,6 +67,7 @@ Core::ObservationInvalidReason to_invalid_reason(double value)
 	return static_cast<Core::ObservationInvalidReason>(*reason);
 }
 
+/// @brief 回傳附加可選端點事件的事件批次。
 DcsBridge::Internal::CockpitParameterEvents with_endpoint_event(
     const DcsBridge::Internal::CockpitParameterEvents& events,
     const std::optional<DcsBridge::Internal::CockpitParameterEvent>& event)
@@ -69,6 +75,7 @@ DcsBridge::Internal::CockpitParameterEvents with_endpoint_event(
 	return event.has_value() ? events.with_event(*event) : events;
 }
 
+/// @brief 將座艙參數讀取結果的端點事件合併為一批。
 DcsBridge::Internal::CockpitParameterEvents events_from(
     std::initializer_list<DcsBridge::Internal::CockpitParameterReadResult> reads)
 {
@@ -80,6 +87,7 @@ DcsBridge::Internal::CockpitParameterEvents events_from(
 	return events;
 }
 
+/// @brief 判斷一批座艙參數是否全部讀取成功。
 bool all_success(std::initializer_list<DcsBridge::Internal::CockpitParameterReadResult> reads)
 {
 	for (const auto& read : reads)
@@ -92,6 +100,7 @@ bool all_success(std::initializer_list<DcsBridge::Internal::CockpitParameterRead
 	return true;
 }
 
+/// @brief 判斷一批座艙參數是否有非有限數值。
 bool any_invalid_numeric(std::initializer_list<DcsBridge::Internal::CockpitParameterReadResult> reads)
 {
 	for (const auto& read : reads)
@@ -104,6 +113,7 @@ bool any_invalid_numeric(std::initializer_list<DcsBridge::Internal::CockpitParam
 	return false;
 }
 
+/// @brief 依讀取結果選出原因，非有限值優先；全部成功時回傳空值。
 std::optional<Core::ObservationInvalidReason> read_failure_reason(
     std::initializer_list<DcsBridge::Internal::CockpitParameterReadResult> reads)
 {
@@ -165,11 +175,14 @@ CockpitBridge::CockpitBridge(cockpit_param_api api)
 CockpitStepInput CockpitBridge::read_step_input()
 {
 	std::lock_guard<std::mutex> lock(mutex_);
+	// 取得各類座艙觀測值
 	const CockpitValueResult<Core::PressureAltitudeObservation> altitude = read_pressure_altitude();
 	const CockpitValueResult<Core::MagneticHeadingObservation> heading = read_magnetic_heading();
 	const CockpitValueResult<Core::RadarObservation> radar = read_radar();
 	const CockpitValueResult<Core::IrSeekerObservation> ir = read_ir_seeker();
 	const CockpitValueResult<Core::WeaponStationObservation> weapon = read_weapon_stations();
+
+	// 組合核心輸入並合併端點事件
 	CockpitStepInput result;
 	result.cockpit = { heading.value, radar.value, ir.value, weapon.value, altitude.value };
 	result.events = altitude.events.merged(heading.events).merged(radar.events).merged(ir.events).merged(weapon.events);
@@ -193,6 +206,8 @@ CockpitValueResult<Core::PressureAltitudeObservation> CockpitBridge::read_pressu
 		result.status.invalid_reason = Core::ObservationInvalidReason::NotProvided;
 		return { result, events_from(reads) };
 	}
+
+	// 轉成英尺並遞增有效樣本版本
 	result.pressure_altitude_ft = Common::feet(altitude.value);
 	result.status = { true, ++pressure_altitude_revision_, Core::ObservationInvalidReason::None };
 	return { result, events_from(reads) };
@@ -229,6 +244,8 @@ CockpitValueResult<Core::MagneticHeadingObservation> CockpitBridge::read_magneti
 		result.status.invalid_reason = Core::ObservationInvalidReason::NotProvided;
 		return { result, events_from(reads) };
 	}
+
+	// 轉成度並規格化磁航向
 	result.magnetic_heading_deg = Common::wrap_heading_deg(Common::deg(heading.value));
 	result.status = { true, ++magnetic_heading_revision_, Core::ObservationInvalidReason::None };
 	return { result, events_from(reads) };
@@ -257,12 +274,16 @@ CockpitValueResult<Core::RadarObservation> CockpitBridge::read_radar()
 		result.status.invalid_reason = *failure;
 		return { result, events };
 	}
+
+	// 確認雷達模式代碼對應現有列舉
 	const std::optional<Core::RadarMode> parsed_mode = to_radar_mode(mode.value);
 	if (!parsed_mode.has_value())
 	{
 		result.status.invalid_reason = Core::ObservationInvalidReason::InvalidNumeric;
 		return { result, events };
 	}
+
+	// 組合雷達觀測並標記有效
 	result.mode = *parsed_mode;
 	result.stt_azimuth_rad = stt_az.value;
 	result.stt_elevation_rad = stt_el.value;
@@ -295,6 +316,8 @@ CockpitValueResult<Core::IrSeekerObservation> CockpitBridge::read_ir_seeker()
 		result.status.invalid_reason = *failure;
 		return { result, events };
 	}
+
+	// 組合尋標器觀測並標記有效
 	result.locked = is_enabled(lock.value);
 	result.target_range_m = range.value;
 	result.desired_azimuth_rad = desired_az.value;
@@ -324,6 +347,8 @@ Core::ObservationStatus CockpitBridge::validate_weapon_station_status(const Weap
 		status.invalid_reason = Core::ObservationInvalidReason::ParameterUnavailable;
 		return status;
 	}
+
+	// 驗證掛載站版本及回報狀態
 	const std::optional<std::uint64_t> revision = to_revision(values.revision);
 	if (!revision.has_value())
 	{
@@ -355,6 +380,8 @@ Core::WeaponStationObservation CockpitBridge::build_weapon_station_observation(c
 	{
 		return result;
 	}
+
+	// 驗證掛載站計數與選定索引
 	const std::optional<int> aim9_count = to_integer(values.aim9_count, 0);
 	const std::optional<int> station = to_integer(values.selected_station, kNoWeaponStation);
 	const std::optional<int> scanned = to_integer(values.scanned_station_count, 0);
@@ -364,6 +391,8 @@ Core::WeaponStationObservation CockpitBridge::build_weapon_station_observation(c
 		result.status.available = false;
 		return result;
 	}
+
+	// 依選定索引建立掛載站觀測
 	result.aim9_count = *aim9_count;
 	result.selected_station = *station == kNoWeaponStation ? std::nullopt : std::optional<int>(*station);
 	result.scanned_station_count = *scanned;
@@ -379,6 +408,8 @@ CockpitValueResult<CockpitBridge::WeaponStationValues> CockpitBridge::read_weapo
 	const auto station = read_parameter(Parameter::WeaponObservationSelectedStation);
 	const auto scanned = read_parameter(Parameter::WeaponObservationScannedStationCount);
 	const auto reads = { available, revision, reason, count, station, scanned };
+
+	// 彙整原始值及讀取狀態
 	const WeaponStationValues values = { all_success(reads), any_invalid_numeric(reads),
 		                                 available.value,    revision.value,
 		                                 reason.value,       count.value,

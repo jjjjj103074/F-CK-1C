@@ -15,6 +15,8 @@ bool handle_debug_indicator_command(BridgeContext& context, int command, float v
 	{
 		return false;
 	}
+
+	// 飛行可用且命令值為正時切換除錯顯示
 	CockpitParameterEvents events;
 	(void)context.perform_flight_action(
 	    { "ed_fm_set_command", "command", command },
@@ -30,6 +32,8 @@ bool handle_debug_indicator_command(BridgeContext& context, int command, float v
 			    events = context.debug_indicator_exporter().toggle();
 		    }
 	    });
+
+	// 回報座艙參數的寫入事件
 	context.event_reporter().log_cockpit_parameter_events(events);
 	return true;
 }

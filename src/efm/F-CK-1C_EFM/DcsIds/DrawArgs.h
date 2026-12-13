@@ -4,6 +4,7 @@ namespace DcsIds
 {
 namespace DrawArgs
 {
+// DCS 外部模型的動畫參數索引
 static constexpr unsigned NoseGear = 0;
 static constexpr unsigned NoseWheelSteering = 2;
 static constexpr unsigned RightGear = 3;

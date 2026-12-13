@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- 執行期 DLL 與原生測試共用的核心來源 -->
   <PropertyGroup>
     <EfmModuleRoot>$(MSBuildThisFileDirectory)F-CK-1C_EFM\</EfmModuleRoot>
     <EfmCoreRoot>$(EfmModuleRoot)Core\</EfmCoreRoot>
@@ -60,6 +61,8 @@
     <ClCompile Include="$(EfmCoreRoot)Simulation\SimulationPipeline.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
+
+    <!-- 將模型目錄納入物件檔名稱以區分同名來源 -->
     <ClCompile Include="$(EfmCoreRoot)Simulation\Models\*\*.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)SimulationModels\$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName('%(FullPath)')))).%(Filename).obj</ObjectFileName>
@@ -82,6 +85,7 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <EfmSystemEntry Include="$(EfmSystemRoot)\*\Entry.cpp">
+      <!-- 依系統目錄區分同名的 Entry.cpp -->
       <ObjectFileName>$(IntDir)SystemEntries\$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName('%(FullPath)')))).obj</ObjectFileName>
     </EfmSystemEntry>
     <ClCompile Include="@(EfmSystemEntry)">

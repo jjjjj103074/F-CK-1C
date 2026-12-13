@@ -39,7 +39,7 @@ struct Call
 	double dt_s;
 };
 
-/// @brief 測試用元件；只提供入口，不宣告排程頻率或順序。
+/// @brief 記錄兩個任務入口的測試元件。
 struct Recorder
 {
 	std::string id;
@@ -105,8 +105,11 @@ void test_startup_handoff(Tests::Context& context)
 	{
 		return;
 	}
+
+	// 建立啟動交接入口
 	StartupAndRestart startup(executive);
 
+	// 驗證啟動前不得推進排程
 	TEST_EXPECT(context, !tables.scheduler_state().started);
 	TEST_EXPECT(context,
 	            throws<std::logic_error>(
@@ -118,6 +121,7 @@ void test_startup_handoff(Tests::Context& context)
 	TEST_EXPECT(context, tables.scheduler_state().advanced_through == nanoseconds(0));
 	TEST_EXPECT(context, tables.tasks().front().state.completed_ticks == 0);
 
+	// 驗證啟動交接後的首次排程
 	startup.start();
 	TEST_EXPECT(context, tables.scheduler_state().started);
 	TEST_EXPECT(context, calls.empty());
@@ -125,6 +129,7 @@ void test_startup_handoff(Tests::Context& context)
 	executive.step(nanoseconds(15'625'000));
 	TEST_EXPECT(context, calls.size() == 1);
 
+	// 確認重複啟動不改變排程進度
 	TEST_EXPECT(context,
 	            throws<std::logic_error>(
 	                [&]
@@ -151,6 +156,8 @@ void test_task_row_and_first_tick(Tests::Context& context)
 	{
 		return;
 	}
+
+	// 任務設定及排程進度所在列
 	const ExecutiveTask& task = tables.tasks().front();
 	TEST_EXPECT(context, task.definition.id == "first.step");
 	TEST_EXPECT(context, task.definition.frequency.numerator() == 64);
@@ -158,6 +165,8 @@ void test_task_row_and_first_tick(Tests::Context& context)
 	TEST_EXPECT(context, task.state.next_due == nanoseconds(15'625'000));
 
 	executive.start();
+
+	// 確認到期前不執行任務
 	executive.step(nanoseconds(0));
 	executive.step(nanoseconds(15'624'999));
 	TEST_EXPECT(context, calls.empty());
@@ -170,6 +179,8 @@ void test_task_row_and_first_tick(Tests::Context& context)
 	TEST_EXPECT(context, task.state.next_due == nanoseconds(31'250'000));
 	TEST_EXPECT(context, tables.scheduler_state().advanced_through == milliseconds(20));
 	TEST_EXPECT(context, task.time_until_next(tables.scheduler_state().advanced_through) == nanoseconds(11'250'000));
+
+	// 確認逾期時的剩餘時間為負值
 	TEST_EXPECT(context, task.time_until_next(milliseconds(32)) == nanoseconds(-750'000));
 	TEST_EXPECT(context,
 	            throws<std::invalid_argument>(
@@ -217,6 +228,7 @@ std::vector<Call> run_schedule(const std::vector<nanoseconds>& targets)
 /// @brief 驗證多頻率與欠期補跑不依賴外層呼叫次數，並保持時間先後關係。
 void test_hz_and_catch_up(Tests::Context& context)
 {
+	// 建立一次推進整秒的排程基準
 	const auto expected = run_schedule({ seconds(1) });
 	TEST_EXPECT(context, expected.size() == 64 + 32 + 3 + 2);
 	std::size_t fast_count = 0, medium_count = 0, slow_count = 0, fractional_count = 0;
@@ -246,6 +258,7 @@ void test_hz_and_catch_up(Tests::Context& context)
 	TEST_EXPECT(context, fast_count == 64 && medium_count == 32);
 	TEST_EXPECT(context, slow_count == 3 && fractional_count == 2);
 
+	// 比對固定畫格率的排程結果
 	for (const int host_rate : { 30, 60, 144 })
 	{
 		std::vector<nanoseconds> targets;
@@ -259,6 +272,8 @@ void test_hz_and_catch_up(Tests::Context& context)
 			TEST_EXPECT(context, actual[i].scheduled_time == expected[i].scheduled_time);
 		}
 	}
+
+	// 比對不規則畫格的排程結果
 	const auto irregular = run_schedule(
 	    { nanoseconds(0), milliseconds(17), milliseconds(193), milliseconds(800), milliseconds(800), seconds(1) });
 	TEST_EXPECT(context, irregular.size() == expected.size());
@@ -313,6 +328,7 @@ void test_no_accumulated_rounding(Tests::Context& context)
 /// @brief 驗證分數 Hz 的整數精度、約分、範圍與中間乘法不溢位。
 void test_exact_frequency_arithmetic(Tests::Context& context)
 {
+	// 核對頻率約分與分數週期
 	const TaskFrequency normalized(64, 2);
 	TEST_EXPECT(context, normalized.numerator() == 32);
 	TEST_EXPECT(context, normalized.denominator() == 1);
@@ -324,6 +340,7 @@ void test_exact_frequency_arithmetic(Tests::Context& context)
 	            TaskFrequency(4'000'000'000U, 5).tick_time(6'000'000'000'000'000'000ULL) ==
 	                nanoseconds(7'500'000'000'000'000'000LL));
 
+	// 排程時間的可表示上限
 	constexpr auto maximum = (std::numeric_limits<nanoseconds::rep>::max)();
 	TEST_EXPECT(context,
 	            TaskFrequency(1'000'000'000).tick_time(static_cast<std::uint64_t>(maximum)) == nanoseconds(maximum));
@@ -333,6 +350,8 @@ void test_exact_frequency_arithmetic(Tests::Context& context)
 	                {
 		                TaskFrequency(1'000'000'000).tick_time(static_cast<std::uint64_t>(maximum) + 1);
 	                }));
+
+	// 確認低頻排程時間的溢位邊界
 	TEST_EXPECT(context, TaskFrequency(3).tick_time(27'670'116'110ULL) == nanoseconds(9'223'372'036'666'666'666LL));
 	TEST_EXPECT(context,
 	            throws<std::overflow_error>(
@@ -389,6 +408,7 @@ void test_definition_validation_and_initialization(Tests::Context& context)
 		                                    { "duplicate", TaskFrequency(2), recorder, &Recorder::step } });
 	                }));
 	TEST_EXPECT(context, tables.tasks().empty());
+
 	Executive executive(tables, { { "valid", TaskFrequency(4), recorder, &Recorder::step } });
 	TEST_EXPECT(context,
 	            throws<std::logic_error>(
@@ -396,7 +416,7 @@ void test_definition_validation_and_initialization(Tests::Context& context)
 	                {
 		                Executive duplicate(tables, {});
 	                }));
-	executive.start();
+	executive.start(); // 驗證修正任務定義後可啟動
 	executive.step(seconds(1));
 	TEST_EXPECT(context, calls.size() == 4);
 	TEST_EXPECT(context, tables.tasks().size() == 1);
@@ -406,7 +426,7 @@ void test_definition_validation_and_initialization(Tests::Context& context)
 	}
 	TEST_EXPECT(context, tables.tasks().front().state.completed_ticks == 4);
 
-	ExecutiveTables empty;
+	ExecutiveTables empty; // 驗證空任務表仍能推進時間
 	Executive empty_executive(empty, {});
 	empty_executive.start();
 	empty_executive.step(seconds(1));
@@ -445,6 +465,8 @@ void test_dflcc_power_gate(Tests::Context& context)
 	TEST_EXPECT(context, dflcc->powered());
 	dflcc->set_powered(false);
 	TEST_EXPECT(context, !dflcc->powered());
+
+	// 核對首次斷電步進的中立輸出
 	const auto initial_off = step_pipeline(pipeline);
 	TEST_EXPECT_NEAR(
 	    context,
@@ -453,6 +475,8 @@ void test_dflcc_power_gate(Tests::Context& context)
 	    kTolerance);
 
 	dflcc->set_powered(true);
+
+	// 核對通電後對應操縱輸入的輸出
 	const auto powered_snapshot = step_pipeline(pipeline);
 	const auto& held_command = powered_snapshot.read(AircraftDataKeys::kFlightControlActuatorCommand);
 	TEST_EXPECT_NEAR(context, held_command.symmetric_stabilator_demand_normalized, 0.5, kTolerance);
@@ -460,6 +484,8 @@ void test_dflcc_power_gate(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, held_command.rudder_demand_normalized, 0.75, kTolerance);
 
 	dflcc->set_powered(false);
+
+	// 改變輸入以檢查斷電期間維持的指令
 	pilot = { -0.5, 0.25, -0.75 };
 	step_pipeline(pipeline);
 	const auto off_snapshot = step_pipeline(pipeline);
@@ -475,6 +501,8 @@ void test_dflcc_power_gate(Tests::Context& context)
 	TEST_EXPECT_NEAR(context, off_command.rudder_demand_normalized, held_command.rudder_demand_normalized, kTolerance);
 
 	dflcc->set_powered(true);
+
+	// 核對恢復供電後的操縱輸出
 	const auto restored_snapshot = step_pipeline(pipeline);
 	const auto& restored_command = restored_snapshot.read(AircraftDataKeys::kFlightControlActuatorCommand);
 	TEST_EXPECT(context, dflcc->powered());
@@ -490,7 +518,6 @@ void test_pipeline_skeleton(Tests::Context& context)
 	const SystemDefinition inputs{ "dflcc_test_inputs",
 		                           [](SystemSetup& setup)
 		                           {
-		                               // 飛行觀測由 Pipeline 發布；此來源只提供其他三個元件輸入。
 		                               setup.publish(AircraftDataKeys::kPilotControlSignal, PilotControlSignal{});
 		                               setup.publish(AircraftDataKeys::kLandingGearData, LandingGearData{});
 		                               setup.publish(AircraftDataKeys::kFlightControlActuatorState,
@@ -505,6 +532,8 @@ void test_pipeline_skeleton(Tests::Context& context)
 	                            {
 		                            return std::make_unique<DigitalFlightControlComputer>();
 	                            } } });
+
+	// 推進排程並檢查 DFLCC 各項輸出
 	const auto after = step_pipeline_to(pipeline, {}, {}, seconds(1));
 	TEST_EXPECT(context, pipeline.advanced_through() == seconds(1));
 	TEST_EXPECT(context, !after.read(AircraftDataKeys::kDigitalFlightControlComputerSnapshot).status.available);
@@ -516,7 +545,6 @@ void test_pipeline_skeleton(Tests::Context& context)
 }
 }
 
-/// @brief 執行 DFLCC 組裝邊界、排程資料與 Executive 時間行為測試。
 void run_digital_flight_control_executive_tests(Tests::Context& context)
 {
 	test_multiple_member_functions(context);

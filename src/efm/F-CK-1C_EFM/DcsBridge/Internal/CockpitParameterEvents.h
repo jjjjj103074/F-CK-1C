@@ -25,11 +25,13 @@ struct CockpitParameterEvent
 
 inline constexpr std::size_t kCockpitParameterEventCapacity = 64;
 
+/// @brief 以固定容量保存座艙參數錯誤與恢復事件。
 struct CockpitParameterEvents
 {
 	std::array<CockpitParameterEvent, kCockpitParameterEventCapacity> items = {};
 	std::size_t count = 0;
 
+	/// @brief 回傳附加單筆事件的副本；超過固定容量時拋出例外。
 	CockpitParameterEvents with_event(const CockpitParameterEvent& event) const
 	{
 		if (count >= items.size())
@@ -41,6 +43,7 @@ struct CockpitParameterEvents
 		return result;
 	}
 
+	/// @brief 將另一批事件按順序附加至副本並回傳。
 	CockpitParameterEvents merged(const CockpitParameterEvents& other) const
 	{
 		CockpitParameterEvents result = *this;

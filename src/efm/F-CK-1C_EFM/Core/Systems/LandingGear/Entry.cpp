@@ -18,6 +18,7 @@ namespace Catalog
 {
 namespace LandingGear
 {
+/// @brief 以預設輪胎半徑設定建立起落架目錄項目。
 SystemEntry create_entry()
 {
 	return make_landing_gear_system_entry(fck1c_landing_gear_config());

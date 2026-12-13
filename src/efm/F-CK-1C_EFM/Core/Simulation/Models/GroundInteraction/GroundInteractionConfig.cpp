@@ -6,6 +6,7 @@
 
 namespace
 {
+/// @brief 建立並回傳此模擬模型的固定設定。
 Core::Simulation::GroundInteractionConfig make_fck1c_config()
 {
 	Core::Simulation::GroundInteractionConfig config;
@@ -27,6 +28,7 @@ namespace Simulation
 {
 void validate_ground_interaction_config(const GroundInteractionConfig& config)
 {
+	// 驗證接觸點位置與係數為有限值
 	const bool finite_positions = Common::all_finite({ config.gear_points_body_m[0].x,
 	                                                   config.gear_points_body_m[0].y,
 	                                                   config.gear_points_body_m[0].z,
@@ -45,6 +47,8 @@ void validate_ground_interaction_config(const GroundInteractionConfig& config)
 	{
 		throw std::invalid_argument("GroundInteractionConfig requires finite geometry and contact data.");
 	}
+
+	// 驗證逐輪接觸係數的範圍
 	for (std::size_t index = 0; index < kFrameSuspensionWheelCount; ++index)
 	{
 		if (config.spring_rate_n_m[index] <= 0.0 || config.damping_n_s_m[index] < 0.0 ||

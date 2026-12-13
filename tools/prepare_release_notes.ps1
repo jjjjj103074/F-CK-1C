@@ -1,10 +1,9 @@
 <#
 .SYNOPSIS
-    Create editable GitHub Release notes from the project template.
+    以指定版本及專案模板建立可編輯的 GitHub 發行說明。
 
 .DESCRIPTION
-    Copies the user-facing part of .github/RELEASE_NOTES_TEMPLATE.md, replaces
-    the placeholder version heading, and omits the authoring guidelines.
+    擷取 .github/RELEASE_NOTES_TEMPLATE.md 的發行說明本文，替換版本標題後寫至指定路徑。
 
 .EXAMPLE
     .\tools\prepare_release_notes.ps1 -Version v0.2.1 -OutputPath dist\release-notes.md
@@ -30,10 +29,12 @@ if (-not (Test-Path -LiteralPath $templatePath -PathType Leaf)) {
     throw "Release notes template not found: $templatePath"
 }
 
+# 擷取發行說明正文並替換版本標題
 $template = Get-Content -Raw -Encoding UTF8 -LiteralPath $templatePath
 $body = ($template -split '(?m)^---\s*$')[0].TrimEnd()
 $body = $body -replace '^# F-CK-1C vX\.Y\.Z', "# F-CK-1C $Version"
 
+# 將發行說明寫至指定檔案
 $outputDir = Split-Path -Parent $OutputPath
 if (-not [string]::IsNullOrWhiteSpace($outputDir)) {
     New-Item -Path $outputDir -ItemType Directory -Force | Out-Null

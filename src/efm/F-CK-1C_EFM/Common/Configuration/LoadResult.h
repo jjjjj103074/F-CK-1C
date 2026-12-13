@@ -11,11 +11,13 @@ namespace Configuration
 template <typename T> class [[nodiscard]] LoadResult final
 {
 public:
+	/// @brief 以完整設定值建立並回傳成功結果。
 	static LoadResult success(T value)
 	{
 		return LoadResult(Storage(std::in_place_index<0>, std::move(value)));
 	}
 
+	/// @brief 以失敗診斷建立並回傳錯誤結果。
 	static LoadResult failure(Diagnostic error)
 	{
 		return LoadResult(Storage(std::in_place_index<1>, std::move(error)));
@@ -32,6 +34,7 @@ public:
 	{
 		return std::get<0>(result_);
 	}
+	/// @brief 回傳成功設定的唯讀參考。失敗結果會拋出 std::bad_variant_access。
 	const T& value() const
 	{
 		return std::get<0>(result_);
@@ -46,6 +49,7 @@ public:
 private:
 	using Storage = std::variant<T, Diagnostic>;
 
+	/// @brief 接管保存設定或失敗診斷的內部結果。
 	explicit LoadResult(Storage result)
 	    : result_(std::move(result))
 	{

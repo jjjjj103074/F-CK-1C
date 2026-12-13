@@ -5,11 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import {metadataOnly, receiptName, reusableResult, planValidation, finishValidation} from './pr-results.mjs';
 
+/** 建立可調整的 PR 驗證資料、API 回應與工作流程輸出 */
 function fixture(t) {
     const pr = {number: 32, state: 'open', head: {sha: 'a'.repeat(40), repo: {full_name: 'owner/repo'}},
         base: {sha: 'b'.repeat(40), ref: 'dev'}};
     const context = {repo: {owner: 'owner', repo: 'repo'}, runId: 100,
         payload: {action: 'edited', changes: {body: {from: 'old'}}, pull_request: pr}};
+
+    // 可沿用的完整驗證紀錄
     const run = {id: 90, run_number: 51, run_attempt: 1, workflow_id: 12, path: '.github/workflows/pr-native.yml',
         event: 'pull_request', head_sha: pr.head.sha, head_repository: pr.head.repo, pull_requests: [{number: 32}],
         status: 'completed', conclusion: 'success', run_started_at: new Date(Date.now() - 60000).toISOString(),
@@ -21,6 +24,8 @@ function fixture(t) {
     ];
     const artifacts = [{name: receiptName(pr, 1), expired: false, created_at: run.updated_at,
         expires_at: new Date(Date.now() + 86400000).toISOString()}];
+
+    // 模擬 API 並記錄查證請求
     const calls = [];
     const github = {
         async request(route, params) {
@@ -41,12 +46,16 @@ function fixture(t) {
         },
         rest: {pulls: {get: async () => ({data: pr})}, git: {getRef: async () => ({data: {object: {sha: pr.base.sha}}})}},
     };
+
+    // 收集工作流程輸出、摘要與失敗狀態
     const outputs = {}, failures = [], warnings = [], summaries = [];
     const summary = Object.fromEntries(['addHeading', 'addRaw', 'addTable', 'addDetails'].map(method =>
         [method, (...args) => { summaries.push({method, args}); return summary; }]));
     summary.write = async () => {};
     const core = {summary, setOutput: (key, value) => { outputs[key] = value; },
         setFailed: value => failures.push(value), warning: value => warnings.push(value)};
+
+    // 建立供驗證證明寫入的暫存目錄
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fck1c-pr-results-'));
     t.after(() => {
         assert.equal(path.dirname(root), path.resolve(os.tmpdir()));
@@ -68,6 +77,8 @@ test('only title/body edits may reuse; code events, retargets and unknown edits 
         assert.equal((await planValidation(f)).mode, 'full');
         assert.equal(f.calls.length, 0);
     }
+
+    // 標題與描述編輯可查詢既有驗證紀錄
     for (const changes of [{title: {}}, {body: {}}, {title: {}, body: {}}]) {
         assert.equal(metadataOnly({action: 'edited', changes}), true);
     }
@@ -84,6 +95,7 @@ test('valid evidence reports the original run and checks the specific latest att
     assert.equal(f.outputs.mode, 'reuse');
 });
 
+// 各種導致驗證證明失效的原因
 for (const [name, invalidate] of [
     ['different head', f => { f.run.head_sha = 'c'.repeat(40); }],
     ['different source repository', f => { f.run.head_repository = {full_name: 'other/repo'}; }],
@@ -141,6 +153,8 @@ test('manual re-runs validate normally instead of hiding their own previous fail
 
 test('history pagination finds a failed re-run beyond the first page', async t => {
     const f = fixture(t);
+
+    // 將失敗執行加入後續查詢頁面
     const failed = {...f.run, id: 89, run_number: 50, run_attempt: 2, conclusion: 'failure', updated_at: new Date().toISOString()};
     f.runs.push(failed);
     const request = f.github.request;
@@ -166,6 +180,8 @@ test('reuse runs refer back to real validation and never renew its receipt', asy
         ? [{name: 'PR / 規劃驗證', steps: [{name: '沿用有效結果', conclusion: 'success'}]}]
         : paginate(route, params);
     assert.equal((await reusableResult(f)).runId, '90');
+
+    // 以原證明的時間判斷是否過期
     f.artifacts[0].created_at = new Date(Date.now() - 8 * 86400000).toISOString();
     assert.equal(await reusableResult(f), null);
 });
@@ -174,6 +190,8 @@ test('metadata waits for an active earlier run without a circular wait on newer 
     const f = fixture(t);
     f.run.status = 'in_progress';
     f.runs.push({...f.run, id: 101, run_number: 56});
+
+    // 模擬較早的驗證於等待期間完成
     let sleeps = 0;
     const result = await reusableResult({...f, sleep: async () => { sleeps++; f.run.status = 'completed'; }});
     assert.equal(result.runId, '90');
@@ -183,6 +201,8 @@ test('metadata waits for an active earlier run without a circular wait on newer 
 test('an active run exceeding the wait limit falls back to full validation', async t => {
     const f = fixture(t);
     f.run.status = 'queued';
+
+    // 以可控制的時鐘模擬等待逾時
     let time = 0;
     assert.equal((await planValidation({...f, now: () => time, maxWaitMs: 10,
         sleep: async ms => { time += ms; }})).mode, 'full');
@@ -198,6 +218,8 @@ test('API failures fall back to validation rather than reporting reuse success',
 test('an original run restarted while evidence is read cannot be reused', async t => {
     const f = fixture(t);
     const request = f.github.request;
+
+    // 模擬查驗證明期間重跑原驗證
     let reads = 0;
     f.github.request = async (route, params) => {
         const result = await request(route, params);
@@ -244,6 +266,8 @@ test('reuse summary rechecks its original evidence and does not publish another 
     assert.equal(f.outputs.receipt, undefined);
     assert.equal(fs.existsSync(path.join(f.root, 'native-validation.json')), false);
     assert.ok(f.summaries.some(item => item.method === 'addRaw' && item.args[0].includes(f.run.html_url)));
+
+    // 移除原證明後重新查驗摘要
     f.artifacts.length = 0;
     await finishValidation(f);
     assert.equal(f.failures.length, 1);

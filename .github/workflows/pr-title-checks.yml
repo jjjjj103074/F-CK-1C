@@ -1,6 +1,6 @@
 name: PR 標題檢查
 
-# Squash merges use the PR title as the commit message.
+# Squash 合併使用 PR 標題作為提交訊息
 
 on:
   workflow_call:

@@ -102,6 +102,7 @@ constexpr ExpectedSemanticCommand kExpectedSemanticCommands[] = {
 
 #undef EXPECT_COMMAND
 
+/// @brief 確認指定 DCS 輸入可分派，且映射結果符合預期命令與正規化值。
 void expect_mapping(Tests::Context& context, const DcsCommandInput& input, const Core::Command& expected)
 {
 	const DcsBridge::DcsCommandMapping mapping = DcsBridge::map_command(input.command, input.value);
@@ -110,6 +111,7 @@ void expect_mapping(Tests::Context& context, const DcsCommandInput& input, const
 	TEST_EXPECT_NEAR(context, mapping.command.value_normalized, expected.value_normalized, kTolerance);
 }
 
+/// @brief 檢查關閉引擎、油門軸與單輪煞車的命令和值。
 void test_system_command_mappings(Tests::Context& context)
 {
 	expect_mapping(context, { DcsIds::Commands::LeftEngineOff, 1.0F }, { Core::CommandId::SetLeftEngine, 0.0 });
@@ -119,15 +121,20 @@ void test_system_command_mappings(Tests::Context& context)
 	expect_mapping(context, { DcsIds::Commands::WheelBrakeLeftOn, 1.0F }, { Core::CommandId::SetLeftBrake, 1.0 });
 }
 
+/// @brief 區分可分派的按下事件、應忽略的放開事件、未知命令與無效值。
 void test_mapping_rules_and_errors(Tests::Context& context)
 {
 	const DcsBridge::CommandTableValidation table = DcsBridge::validate_command_bindings();
 	TEST_EXPECT(context, table.error == DcsBridge::CommandBindingError::None);
+
+	// 核對切換命令的按下與放開行為
 	const DcsBridge::DcsCommandMapping press = DcsBridge::map_command(DcsIds::Commands::NoseTurnToggle, 1.0F);
 	TEST_EXPECT(context, press.should_dispatch());
 	TEST_EXPECT_NEAR(context, press.command.value_normalized, 1.0, kTolerance);
 	const DcsBridge::DcsCommandMapping release = DcsBridge::map_command(DcsIds::Commands::NoseTurnToggle, 0.0F);
 	TEST_EXPECT(context, release.status == DcsBridge::DcsCommandMappingStatus::IgnoredRelease);
+
+	// 區分未知命令與無效數值
 	const DcsBridge::DcsCommandMapping unknown = DcsBridge::map_command(kUnknownCommandId, 0.5F);
 	TEST_EXPECT(context, unknown.status == DcsBridge::DcsCommandMappingStatus::UnknownCommand);
 	const DcsBridge::DcsCommandMapping invalid =
@@ -135,6 +142,7 @@ void test_mapping_rules_and_errors(Tests::Context& context)
 	TEST_EXPECT(context, invalid.status == DcsBridge::DcsCommandMappingStatus::InvalidValue);
 }
 
+/// @brief 逐一核對語意命令表中的 DCS ID 與對應的核心命令。
 void test_non_flight_control_commands_have_expected_semantics(Tests::Context& context)
 {
 	for (const ExpectedSemanticCommand& expected : kExpectedSemanticCommands)
@@ -146,6 +154,7 @@ void test_non_flight_control_commands_have_expected_semantics(Tests::Context& co
 	}
 }
 
+/// @brief 確認檢查座艙繫結時，持續型命令接受放開值，觸發型命令忽略放開。
 void test_inactive_cockpit_binding_value_rules(Tests::Context& context)
 {
 	const DcsBridge::DcsCommandMapping held_release =
@@ -153,21 +162,28 @@ void test_inactive_cockpit_binding_value_rules(Tests::Context& context)
 	TEST_EXPECT(context, held_release.should_dispatch());
 	TEST_EXPECT(context, held_release.command.id == Core::CommandId::SetMissileUncage);
 	TEST_EXPECT_NEAR(context, held_release.command.value_normalized, 0.0, kTolerance);
+
+	// 確認觸發型命令的放開事件被忽略
 	const DcsBridge::DcsCommandMapping press_release =
 	    DcsBridge::inspect_command_binding(DcsIds::Commands::TMSDown, 0.0F);
 	TEST_EXPECT(context, press_release.status == DcsBridge::DcsCommandMappingStatus::IgnoredRelease);
 }
 
+/// @brief 核對生成的 EFM、座艙及其他命令路由，並區分忽略與無效輸入。
 void test_generated_command_routes(Tests::Context& context)
 {
 	for (const DcsIds::CommandRouting::Entry& entry : DcsIds::CommandRouting::CustomCommands)
 	{
 		const DcsBridge::DcsCommandMapping mapping = DcsBridge::map_command(entry.id, 1.0F);
+
+		// 核對 EFM 路由會分派有效命令
 		if (entry.route == DcsIds::CommandRouting::Route::Efm)
 		{
 			TEST_EXPECT(context, mapping.should_dispatch());
 			continue;
 		}
+
+		// 區分座艙路由與未知路由的處理方式
 		const DcsBridge::DcsCommandMapping non_finite =
 		    DcsBridge::map_command(entry.id, std::numeric_limits<float>::infinity());
 		if (entry.route == DcsIds::CommandRouting::Route::Cockpit)
@@ -181,6 +197,7 @@ void test_generated_command_routes(Tests::Context& context)
 	}
 }
 
+/// @brief 確認生成的忽略清單在一般值與非有限值下均不分派。
 void test_generated_ignored_dcs_commands(Tests::Context& context)
 {
 	for (const int command : DcsIds::CommandRouting::IgnoredDcsCommands)
@@ -193,6 +210,7 @@ void test_generated_ignored_dcs_commands(Tests::Context& context)
 	}
 }
 
+/// @brief 核對雷達和光電感測器的 DCS 命令 ID。
 void test_sensor_command_id_contract(Tests::Context& context)
 {
 	TEST_EXPECT(context, DcsIds::DcsCommands::iCommandPlaneRadarOnOff == kDcsRadarOnOffCommandId);

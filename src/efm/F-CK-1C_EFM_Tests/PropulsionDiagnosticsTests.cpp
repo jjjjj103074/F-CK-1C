@@ -6,6 +6,7 @@ namespace
 {
 constexpr double kActiveCommand = 1.0;
 
+/// @brief 驗證推力切斷測試的啟用、停用與切換命令會更新請求狀態。
 void test_thrust_cut_commands_are_explicit(Tests::Context& context)
 {
 	Core::Systems::PropulsionDiagnostics diagnostics;

@@ -1,37 +1,21 @@
-------------------------------------------------------------
--- F-CK-1C Weapon System  (avSimpleWeaponSystem context)
---
--- 職責：
---   1. 偵測 FC mode → 呼叫 select_station() 啟動 DCS IR 尋標器
---   2. 掃描掛點取得真實飛彈數量
---
--- 注意：AIM9_TONE_STATE 由 radar_state_system.lua 負責
---       radar_state_system 直接讀取 WS_IR_MISSILE_LOCK 判斷鎖定
---       本系統只負責觸發 select_station() 讓 DCS 啟動尋標器
-------------------------------------------------------------
+-- 選擇 DCS 的空對空飛彈掛點並發布掛載觀測
+-- 尋標器狀態由 radar_state_system.lua 發布
 local WeaponSystem = GetSelf()
 
 local update_rate = 0.05 -- 20 Hz
 make_default_activity(update_rate)
 dofile(LockOn_Options.script_path .. "generated/CockpitParams.g.lua")
 
-------------------------------------------------------------
--- DCS 內建常數 (wsType levels)
--- AIM-9L 實測: level2=4(Missile), level3=7, level4=267
-------------------------------------------------------------
+-- DCS 掛載武器的飛彈類別與空對空子類別
 local wsType_Missile = 4
 local wsType_AA_Missile = 7
 
-------------------------------------------------------------
--- FC mode 常數
-------------------------------------------------------------
+-- 座艙火控模式編碼
 local FC_MODE_NAV = 0
 local FC_MODE_DGFT = 1
 local FC_MODE_MSL = 2
 
-------------------------------------------------------------
--- 掛點數量
-------------------------------------------------------------
+-- 掛點掃描範圍及觀測狀態編碼
 local NUM_STATIONS = 7
 local NO_STATION = -1
 local UNKNOWN_FC_MODE = -1
@@ -39,9 +23,7 @@ local OBS_INVALID_NONE = 0
 local OBS_INVALID_NOT_PROVIDED = 1
 local OBS_INVALID_STATION_API_ERROR = 5
 
-------------------------------------------------------------
--- Param handles
-------------------------------------------------------------
+-- 火控模式與武器觀測的共享參數
 local cms_fc_mode_param = get_param_handle("HMCS_FC_MODE")
 local observation_available = get_param_handle(cockpit_params.WeaponObservationAvailable)
 local observation_revision = get_param_handle(cockpit_params.WeaponObservationRevision)
@@ -50,9 +32,6 @@ local observation_aim9_count = get_param_handle(cockpit_params.WeaponObservation
 local observation_selected_station = get_param_handle(cockpit_params.WeaponObservationSelectedStation)
 local observation_scanned_count = get_param_handle(cockpit_params.WeaponObservationScannedStationCount)
 
-------------------------------------------------------------
--- 內部狀態
-------------------------------------------------------------
 local aim9_selected = false
 local selected_station = NO_STATION
 local prev_fc_mode = UNKNOWN_FC_MODE
@@ -62,11 +41,13 @@ local debug_timer = 0.0
 local DEBUG_INTERVAL = 2.0
 local station_observation_revision = 0
 
-------------------------------------------------------------
+-- 將掛點診斷訊息寫入 DCS 記錄
 local function dlog(msg)
     if log and log.info then log.info("FCK1C WPN: " .. tostring(msg)) end
 end
 
+-- 發布掛載數量 選中掛點及觀測可用性
+-- 每次發布遞增觀測版本
 local function publish_station_observation(available, count, station)
     station_observation_revision = station_observation_revision + 1
     observation_available:set(available and 1 or 0)
@@ -77,9 +58,8 @@ local function publish_station_observation(available, count, station)
     observation_scanned_count:set(NUM_STATIONS)
 end
 
-------------------------------------------------------------
--- 掃描所有掛點，dump 詳細資訊 (只做一次，用於診斷)
-------------------------------------------------------------
+-- 記錄各掛點的 DCS 掛載資料
+-- 每輪掛載診斷只記錄一次
 local function dump_all_stations()
     if scan_dump_done then return end
     scan_dump_done = true
@@ -97,9 +77,7 @@ local function dump_all_stations()
     end
 end
 
-------------------------------------------------------------
--- 掃描掛點找 AIM-9
-------------------------------------------------------------
+-- 回傳是否找到符合辨識條件的掛載 首個掛點 總數及掃描可用性
 local function scan_aim9_stations()
     local first_found = NO_STATION
     local total_count = 0
@@ -112,15 +90,16 @@ local function scan_aim9_stations()
             local is_aim9 = false
             local w = info.weapon
 
-            -- 方法 1: wsType 匹配
+            -- 以 DCS 武器分類辨識空對空飛彈
             if w and w.level2 == wsType_Missile and w.level3 == wsType_AA_Missile then is_aim9 = true end
 
-            -- 方法 2: CLSID 名稱匹配 (備用)
+            -- 以掛載 CLSID 補查 AIM-9 與 CATM-9
             if not is_aim9 and info.CLSID then
                 local clsid = tostring(info.CLSID)
                 if clsid:find("AIM%-9") or clsid:find("AIM_9") or clsid:find("CATM%-9") then is_aim9 = true end
             end
 
+            -- 累計符合辨識條件的掛載數量
             if is_aim9 then
                 total_count = total_count + info.count
                 if first_found == NO_STATION then first_found = i end
@@ -131,14 +110,14 @@ local function scan_aim9_stations()
     return (first_found ~= NO_STATION), first_found, total_count, available
 end
 
-------------------------------------------------------------
--- 選擇 AIM-9 掛點
-------------------------------------------------------------
+-- 選取第一個符合辨識條件的掛點並發布觀測
 local function select_aim9()
     dump_all_stations()
 
+    -- 掃描掛載並取得可選擇的掛點
     local found, station, count, observation_is_available = scan_aim9_stations()
 
+    -- 將選中掛點交給 DCS 武器系統
     if found then
         local ok, err = pcall(WeaponSystem.select_station, WeaponSystem, station)
         if ok then
@@ -156,10 +135,12 @@ local function select_aim9()
         aim9_selected = false
         selected_station = NO_STATION
     end
+
+    -- 發布掃描結果及 DCS 實際選擇的掛點
     publish_station_observation(observation_is_available, count, selected_station)
 end
 
-------------------------------------------------------------
+-- 初始化火控模式記錄及掛點觀測參數
 function post_initialize()
     prev_fc_mode = UNKNOWN_FC_MODE
     observation_available:set(0)
@@ -171,10 +152,10 @@ function post_initialize()
     dlog("initialized")
 end
 
-------------------------------------------------------------
 WeaponSystem:listen_event("WeaponRearmComplete")
 WeaponSystem:listen_event("UnlimitedWeaponStationRestore")
 
+-- 在 DCS 完成重新裝掛或還原掛點後重選空對空飛彈
 function CockpitEvent(event, val)
     if event == "WeaponRearmComplete" or event == "UnlimitedWeaponStationRestore" then
         dlog("rearm: " .. tostring(event))
@@ -183,7 +164,7 @@ function CockpitEvent(event, val)
     end
 end
 
-------------------------------------------------------------
+-- 依火控模式維護飛彈掛點選擇並確認掛載仍可用
 function update()
     local fc_mode = math.floor((cms_fc_mode_param:get() or 0) + 0.5)
     local mode_changed = (fc_mode ~= prev_fc_mode)
@@ -191,6 +172,7 @@ function update()
 
     local is_aam = (fc_mode == FC_MODE_DGFT or fc_mode == FC_MODE_MSL)
 
+    -- 切換火控模式時重設或選擇掛點
     if mode_changed then
         if is_aam then
             select_aim9()
@@ -202,6 +184,7 @@ function update()
         end
     end
 
+    -- 重試尚未完成的空對空掛點選擇
     if is_aam and not station_select_done then
         select_aim9()
         station_select_done = true
@@ -209,7 +192,7 @@ function update()
 
     if not is_aam or not aim9_selected then return end
 
-    -- 確認掛點仍有飛彈
+    -- 讀取已選掛點的武器資料
     local ok, info = pcall(WeaponSystem.get_station_info, WeaponSystem, selected_station)
     if not ok or info == nil then
         dlog("selected station read failed: " .. tostring(info))
@@ -219,12 +202,14 @@ function update()
         publish_station_observation(false, 0, NO_STATION)
         return
     end
+
+    -- 重新選擇仍有飛彈的掛點
     if info.count ~= nil and info.count <= 0 then
         dlog("station " .. selected_station .. " empty, re-scanning")
         select_aim9()
     end
 
-    -- Periodic AIM-9 seeker telemetry log.
+    -- 定期記錄選中掛點的尋標器診斷資料
     debug_timer = debug_timer + update_rate
     if debug_timer >= DEBUG_INTERVAL then
         debug_timer = 0.0

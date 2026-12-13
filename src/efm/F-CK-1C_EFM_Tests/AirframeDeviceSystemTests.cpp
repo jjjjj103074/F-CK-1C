@@ -6,6 +6,7 @@ namespace
 {
 constexpr double kTolerance = 1e-9;
 
+/// @brief 驗證手動切換襟翼可在放下與收起模式間往返。
 void test_flap_modes(Tests::Context& context)
 {
 	Systems::AirframeDeviceState devices;
@@ -15,6 +16,7 @@ void test_flap_modes(Tests::Context& context)
 	TEST_EXPECT(context, devices.flap_mode == Systems::FLAP_MODE_UP);
 }
 
+/// @brief 驗證相同空速下，自動襟翼目標隨起落架收放切換。
 void test_auto_flap_schedule(Tests::Context& context)
 {
 	Systems::AirframeDeviceState devices;
@@ -24,10 +26,12 @@ void test_auto_flap_schedule(Tests::Context& context)
 	input.gear_position_normalized = 0.0;
 	TEST_EXPECT_NEAR(context, Systems::compute_flap_target(devices, input), 0.0, kTolerance);
 
+	// 改為放下起落架，驗證襟翼目標改為全放
 	input.gear_position_normalized = 1.0;
 	TEST_EXPECT_NEAR(context, Systems::compute_flap_target(devices, input), 1.0, kTolerance);
 }
 
+/// @brief 驗證放下襟翼及啟用減速板後，三種裝置的單步位置增量。
 void test_device_actuators(Tests::Context& context)
 {
 	Systems::AirframeDeviceState devices;

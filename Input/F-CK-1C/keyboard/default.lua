@@ -1,4 +1,7 @@
+-- 以 DCS 通用鍵盤配置作為模組鍵位的基底
 local res = external_profile("Config/Input/Aircrafts/common_keyboard_binding.lua")
+
+-- 共用座艙裝置與命令識別碼
 local cscripts = folder .. "../../../Cockpit/Scripts/"
 dofile(cscripts .. "devices.lua")
 dofile(cscripts .. "command_defs.lua")
@@ -88,8 +91,7 @@ join(res.keyCommands, {
     { combos = { { key = "G", reformers = { "RCtrl" } } }, down = device_commands.FBWGLimiterOverride, up = device_commands.FBWGLimiterOverride, value_down = 1.0, value_up = 0.0, name = _("[Developer] FBW G-Limiter Override (Hold)"), category = { _("Flight Control") } },
     { combos = { { key = "G", reformers = { "RAlt" } } }, down = device_commands.FBWGLimiterOverrideToggle, name = _("[Developer] FBW G-Limiter Override (Toggle)"), category = { _("Flight Control") } },
 
-    -- F-16A/B-reference controls: a separate AUTOPILOT master plus two-position
-    -- PITCH and ROLL mode switches. This is not a confirmed F-CK-1C panel.
+    -- 自動駕駛主開關與雙段俯仰及滾轉模式鍵位參考 F-16A/B
     { combos = { { key = "A", reformers = { "LAlt" } } }, down = device_commands.APMasterOn, value_down = 1.0, name = _("AP AUTOPILOT Switch - ON"), category = { _("Autopilot") } },
     { combos = { { key = "A", reformers = { "LAlt", "LShift" } } }, down = device_commands.APMasterOff, value_down = 1.0, name = _("AP AUTOPILOT Switch - OFF"), category = { _("Autopilot") } },
     { combos = { { key = "A", reformers = { "LAlt", "LCtrl" } } }, down = device_commands.APBypass, up = device_commands.APBypass, value_down = 1.0, value_up = 0.0, name = _("AP Bypass (Hold)"), category = { _("Autopilot") } },
