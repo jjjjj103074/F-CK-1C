@@ -8,12 +8,14 @@ const tests = 'src/efm/f-ck-1c_efm_tests/';
 const dllPath = 'bin/f-ck-1c_efm.dll';
 const cpp = /\.(c|cc|cpp|cxx|h|hh|hpp|hxx|inc|inl|ipp|tpp)$/i;
 
+/** 依變更路徑與驗證階段回傳各項檢查是否執行 */
 export function selectChecks(files, phase = 'Submission') {
     if (!['Submission', 'Merge'].includes(phase)) throw new Error('Unknown validation phase.');
     files = files.map(file => file.toLowerCase());
     const changed = pattern => files.some(file => new RegExp(pattern.source, 'i').test(file));
     const has = (...paths) => files.some(file => paths.some(candidate => candidate.toLowerCase() === file));
     const control = has('tools/pr-checks.mjs', 'tools/pr-results.mjs', 'tools/validate_efm.ps1', 'tools/prepare_efm_merge.ps1',
+        'tools/install_efm_ci_toolchain.ps1', 'tools/install_efm_ci_sdk.ps1',
         '.github/workflows/pr-native.yml', '.github/workflows/pr-native-checks.yml');
     const packages = has('package.json', 'package-lock.json');
     const runtimeChanged = files.some(file => file.startsWith(runtime) && !file.endsWith('.md'));
